@@ -2,7 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 /* ============ أساسيات ============ */
 const CFG = window.HUB_CONFIG || {};
-const sb = createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+const sb = createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
 
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
@@ -244,10 +244,34 @@ function renderSetPassword(msg) {
     const { error } = await sb.auth.updateUser({ password: a });
     btn.disabled = false; btn.textContent = 'حفظ الباسورد';
     if (error) { document.querySelector('.login').insertAdjacentHTML('afterbegin', `<div class="err">${esc(error.message)}</div>`); return; }
+    document.querySelector('.login').insertAdjacentHTML('afterbegin', '<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">تم حفظ الباسورد — جوه الصفحة دلوقتي</div>');
+    history.replaceState(null, '', location.pathname);
     location.hash = '#/';
     try { await loadAll(); } catch (e) { /* ignore */ }
     render();
   };
+}
+
+function renderLinkError(msg) {
+  $root().innerHTML = `<div class="login">
+    <div class="logo">MR</div>
+    <h1>اللينك مش صالح</h1>
+    <div class="err">${esc(msg || 'اللينك انتهى أو استُخدم قبل كده.')}</div>
+    <p class="sub">اطلب لينك جديد من صفحة الدخول.</p>
+    <button class="btn" id="to-login" type="button">رجوع للدخول</button>
+  </div>`;
+  document.getElementById('to-login').onclick = () => { location.hash = '#/'; location.reload(); };
+}
+
+function urlAuthError() {
+  const raw = location.hash || '';
+  if (!raw.includes('error')) return null;
+  const q = new URLSearchParams(raw.replace(/^#/, ''));
+  const code = q.get('error_code') || q.get('error') || '';
+  const desc = q.get('error_description') || '';
+  if (!code && !desc) return null;
+  if (/expired|invalid|denied/i.test(code + ' ' + desc)) return 'اللينك انتهى أو مش صالح.';
+  return desc ? decodeURIComponent(desc.replace(/\+/g, ' ')) : 'اللينك مش صالح.';
 }
 
 /* ============ الرئيسية ============ */
@@ -550,6 +574,8 @@ function viewPasswords() {
 
 /* ============ تشغيل ============ */
 async function boot() {
+  const bad = urlAuthError();
+  if (bad) { renderLinkError(bad); return; }
   const { data } = await sb.auth.getSession();
   session = data.session || null;
   if (session) {
