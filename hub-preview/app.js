@@ -99,11 +99,7 @@ function parse() {
 function go(path) { location.hash = path; }
 
 function render() {
-  if (!session) {
-    if ((location.hash || '').replace(/^#/, '') === '/signup') renderSignup();
-    else renderLogin();
-    return;
-  }
+  if (!session) { renderLogin(); return; }
   const p = parse();
   let html;
   try {
@@ -155,10 +151,25 @@ function renderLogin(msg) {
       <input id="pw" type="password" autocomplete="current-password" required>
       <button class="btn" id="login-btn" type="submit">دخول</button>
     </form>
+    <p style="text-align:center;margin:12px 0 0"><button class="btn-ghost" id="forgot" type="button">نسيت الباسورد؟</button></p>
+    <div id="login-msg"></div>
     <div class="or">أو</div>
     <div class="soon">🔒 الدخول بجوجل هيتفعّل قريب</div>
     <p class="stamp">${esc(stampNow())}</p>
   </div>`;
+
+  const forgot = document.getElementById('forgot');
+  if (forgot) forgot.onclick = async () => {
+    const email = (document.getElementById('em').value || '').trim();
+    const box = document.getElementById('login-msg');
+    if (!email) { box.innerHTML = '<div class="err">اكتب الإيميل الأول</div>'; return; }
+    forgot.disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    forgot.disabled = false;
+    box.innerHTML = error
+      ? `<div class="err">${esc(error.message)}</div>`
+      : '<div class="pill t-ok" style="display:block;text-align:center;margin-top:8px">بعتنالك لينك على الإيميل تحدد منه باسوردك</div>';
+  };
 
   const form = document.getElementById('login-form');
   form.onsubmit = async (ev) => {
@@ -206,6 +217,36 @@ function renderSignup(msg) {
     }
     const confirmed = !!(data && data.user && data.user.email_confirmed_at);
     box.insertAdjacentHTML('afterbegin', `<div class="pill t-ok">تم إنشاء الحساب${confirmed ? ' — مؤكد' : ' — مستني تأكيد الإيميل'}</div>`);
+  };
+}
+
+function renderSetPassword(msg) {
+  $root().innerHTML = `<div class="login">
+    <div class="logo">MR</div>
+    <h1>باسورد جديد</h1>
+    <p class="sub">اكتب الباسورد اللي تحبه مرتين</p>
+    ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
+    <form id="setpw-form">
+      <label for="pw1">الباسورد الجديد</label>
+      <input id="pw1" type="password" autocomplete="new-password" required minlength="8">
+      <label for="pw2">تأكيد الباسورد</label>
+      <input id="pw2" type="password" autocomplete="new-password" required minlength="8">
+      <button class="btn" id="setpw-btn" type="submit">حفظ الباسورد</button>
+    </form>
+  </div>`;
+  document.getElementById('setpw-form').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const a = document.getElementById('pw1').value;
+    const b = document.getElementById('pw2').value;
+    const btn = document.getElementById('setpw-btn');
+    if (a !== b) { document.querySelector('.login').insertAdjacentHTML('afterbegin', '<div class="err">الباسوردين مش زي بعض</div>'); return; }
+    btn.disabled = true; btn.textContent = 'بيحفظ…';
+    const { error } = await sb.auth.updateUser({ password: a });
+    btn.disabled = false; btn.textContent = 'حفظ الباسورد';
+    if (error) { document.querySelector('.login').insertAdjacentHTML('afterbegin', `<div class="err">${esc(error.message)}</div>`); return; }
+    location.hash = '#/';
+    try { await loadAll(); } catch (e) { /* ignore */ }
+    render();
   };
 }
 
@@ -521,6 +562,7 @@ async function boot() {
 
   sb.auth.onAuthStateChange(async (event, s) => {
     session = s || null;
+    if (event === 'PASSWORD_RECOVERY') { renderSetPassword(); return; }
     if (!session) { renderLogin(); return; }
     if (!D.programs.length) { try { await loadAll(); } catch (e) { /* ignore */ } }
     render();
