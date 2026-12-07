@@ -2,6 +2,8 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 /* ============ أساسيات ============ */
 const CFG = window.HUB_CONFIG || {};
+const INIT_HASH = location.hash || '';
+const IS_RECOVERY = /type=recovery/.test(INIT_HASH);
 const sb = createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
 
 const AR = '٠١٢٣٤٥٦٧٨٩';
@@ -264,7 +266,7 @@ function renderLinkError(msg) {
 }
 
 function urlAuthError() {
-  const raw = location.hash || '';
+  const raw = INIT_HASH;
   if (!raw.includes('error')) return null;
   const q = new URLSearchParams(raw.replace(/^#/, ''));
   const code = q.get('error_code') || q.get('error') || '';
@@ -578,6 +580,7 @@ async function boot() {
   if (bad) { renderLinkError(bad); return; }
   const { data } = await sb.auth.getSession();
   session = data.session || null;
+  if (IS_RECOVERY && session) { renderSetPassword(); return; }
   if (session) {
     try { await loadAll(); } catch (e) {
       $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات: ${esc(e.message)}</div></div>`;
