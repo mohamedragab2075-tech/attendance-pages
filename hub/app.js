@@ -221,7 +221,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.51';
+const HUB_VER = 'V.52';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1728,6 +1728,21 @@ function bindChangePassword() {
 }
 
 /* ============ تشغيل ============ */
+function showJsError(txt) {
+  try {
+    let b = document.getElementById('js-err');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'js-err';
+      b.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#b8433b;color:#fff;padding:10px 12px;font:13px/1.5 system-ui;z-index:99999;direction:rtl;text-align:start';
+      document.body.appendChild(b);
+    }
+    b.textContent = 'خطأ في الصفحة: ' + String(txt || '');
+  } catch (e) { /* ignore */ }
+}
+window.addEventListener('error', (e) => showJsError((e && e.message) || ''));
+window.addEventListener('unhandledrejection', (e) => showJsError(((e && e.reason && (e.reason.message || e.reason)) || '')));
+
 async function boot() {
   const bad = urlAuthError();
   if (bad) { renderLinkError(bad); return; }
