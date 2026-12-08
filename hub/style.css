@@ -180,3 +180,9 @@ input[type=text]{width:100%;min-height:48px;padding:0 14px;border:1px solid var(
 .pw-eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;
   border:0;background:transparent;font-size:17px;line-height:1;cursor:pointer;color:var(--ink2);border-radius:10px}
 .pw-eye:active{background:rgba(0,0,0,.06)}
+
+/* كارت إضافة حساب */
+.addacc{border:1px solid var(--hair);border-radius:14px;background:#fff;padding:14px;margin:0 0 16px}
+.addacc h3{margin:0 0 10px;font-size:16px}
+.addacc input,.addacc select{margin-bottom:10px}
+.addacc select{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--hair);border-radius:12px;background:#fff;font:inherit;font-size:15px}
