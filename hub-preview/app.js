@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٨ ديسمبر، ٥:٤٦ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٥ و٤٦ دقيقة عصراً (٨ ديسمبر)';
+const BUILD_STAMP = '٨ ديسمبر، ٥:٥١ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٥ و٥١ دقيقة عصراً (٨ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.66';
+const HUB_VER = 'V.67';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1235,7 +1235,7 @@ async function loadSubscription(box, appId, cid, flash) {
       ${kvRow('الحالة', licStatusLabel(r))}
       ${kvRow('تاريخ الانتهاء', exp || 'مفتوح')}
       ${kvRow('الأيام الباقية', licDaysText(r))}
-      ${kvRow('حد الأجهزة', maxdev === '' ? 'مش محدد' : ar(maxdev))}
+      ${kvRow('حد الأجهزة (الأقصى)', maxdev === '' ? 'مش محدد' : String(maxdev))}
       ${kvRow('المرجع', ref || 'مش محدد')}
       ${r.note ? kvRow('ملاحظة', r.note) : ''}
       ${upd ? kvRow('آخر تحديث', upd) : ''}
@@ -1370,7 +1370,8 @@ async function loadDevices(box, appId, cid, flash) {
     ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
     <div class="kv">
       ${kvRow('حالة الربط', 'مربوط')}
-      ${kvRow('مستخدم من حد الأجهزة', `${ar(used)} من ${(limit == null || limit <= 0) ? 'غير محدد' : ar(limit)}`)}
+      ${kvRow('الأجهزة المفعّلة', (limit == null || limit <= 0) ? String(used) : `${used} من ${limit}`)}
+      ${kvRow('المتاح من الحد', (limit == null || limit <= 0) ? 'مش محدد' : String(Math.max(0, limit - used)))}
       ${kvRow('التطبيق', c.app_label || 'حضور وغياب')}
     </div>
     <h2>الأجهزة والتفعيل</h2>
