@@ -221,7 +221,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.50';
+const HUB_VER = 'V.51';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1655,7 +1655,7 @@ function viewChangePassword() {
   return `${backBtn('#/', 'الرئيسية')}
   <h1>تغيير كلمة السر</h1>
   <p class="sub">أدخل كلمة السر الحالية والجديدة.</p>
-  <form id="chpw-form">
+  <form id="chpw-form" novalidate>
     <label class="lbl" for="cp-cur">كلمة السر الحالية</label>
     <input id="cp-cur" type="password" autocomplete="current-password" required>
     <label class="lbl" for="cp-new">كلمة السر الجديدة</label>
@@ -1664,39 +1664,67 @@ function viewChangePassword() {
     <input id="cp-new2" type="password" autocomplete="new-password" minlength="8" required>
     <div style="height:14px"></div>
     <button class="btn" id="cp-btn" type="submit">حفظ كلمة السر</button>
-  </form>
-  <div id="cp-msg"></div>`;
+    <div id="cp-msg" style="margin-top:12px"></div>
+  </form>`;
 }
 
 function bindChangePassword() {
   const form = document.getElementById('chpw-form');
   if (!form) return;
-  form.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const msg = document.getElementById('cp-msg');
-    const btn = document.getElementById('cp-btn');
-    const cur = document.getElementById('cp-cur').value;
-    const a = document.getElementById('cp-new').value;
-    const b = document.getElementById('cp-new2').value;
-    if (a.length < 8) { msg.innerHTML = '<div class="err">كلمة السر الجديدة لازم ٨ حروف على الأقل</div>'; return; }
-    if (a !== b) { msg.innerHTML = '<div class="err">كلمة السر الجديدة والتأكيد مش زي بعض</div>'; return; }
-    btn.disabled = true; btn.textContent = 'بيتحقق…';
+  const msg = document.getElementById('cp-msg');
+  const btn = document.getElementById('cp-btn');
+  let busy = false;
+  const say = (html) => { if (msg) msg.innerHTML = html; };
+  const reset = (label) => { busy = false; if (btn) { btn.disabled = false; btn.textContent = label || 'حفظ كلمة السر'; } };
+
+  const run = async () => {
+    if (busy) return;
+    const cur = (document.getElementById('cp-cur') || {}).value || '';
+    const a = (document.getElementById('cp-new') || {}).value || '';
+    const b = (document.getElementById('cp-new2') || {}).value || '';
+    if (!cur) { say('<div class="err">اكتب كلمة السر الحالية الأول</div>'); return; }
+    if (a.length < 8) { say('<div class="err">كلمة السر الجديدة لازم ٨ حروف على الأقل</div>'); return; }
+    if (a !== b) { say('<div class="err">كلمة السر الجديدة والتأكيد مش زي بعض</div>'); return; }
+    if (a === cur) { say('<div class="err">الجديدة لازم تكون مختلفة عن الحالية</div>'); return; }
+    busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'بيتحقق…'; }
+    say('<div class="pill t-info">بنتحقق من كلمة السر الحالية…</div>');
     const email = (session && session.user && session.user.email) || '';
-    const { error } = await sb.auth.signInWithPassword({ email, password: cur });
-    if (error) {
-      btn.disabled = false; btn.textContent = 'حفظ كلمة السر';
-      msg.innerHTML = '<div class="err">كلمة السر الحالية غلط</div>';
-      return;
+    try {
+      if (!email) { say('<div class="err">الجلسة مش واضحة — اعمل خروج وادخل تاني</div>'); reset(); return; }
+      const { error } = await sb.auth.signInWithPassword({ email, password: cur });
+      if (error) {
+        say('<div class="err">كلمة السر الحالية غلط — جرب تاني</div>');
+        reset();
+        return;
+      }
+      if (btn) btn.textContent = 'بيحفظ…';
+      say('<div class="pill t-info">بنحفظ كلمة السر الجديدة…</div>');
+      const { error: e2 } = await sb.auth.updateUser({ password: a });
+      if (e2) {
+        say(`<div class="err">مش قادر أغير كلمة السر: ${esc(e2.message)}</div>`);
+        reset();
+        return;
+      }
+      const { data: chk } = await sb.auth.getSession();
+      session = (chk && chk.session) || session;
+      if (!session) {
+        say('<div class="pill t-wait">كلمة السر اتغيرت — سجّل الدخول تاني بالباسورد الجديد</div>');
+        reset('تم');
+        setTimeout(() => { location.hash = '#/'; location.reload(); }, 2200);
+        return;
+      }
+      say('<div class="pill t-ok" style="display:block;text-align:center">تم تغيير كلمة السر — الجلسة شغالة زي ما هي</div>');
+      reset('تم');
+      setTimeout(() => { go('#/'); }, 2200);
+    } catch (e) {
+      say(`<div class="err">حصلت مشكلة في الاتصال: ${esc(String((e && e.message) || e))}</div>`);
+      reset();
     }
-    const { error: e2 } = await sb.auth.updateUser({ password: a });
-    if (e2) {
-      btn.disabled = false; btn.textContent = 'حفظ كلمة السر';
-      msg.innerHTML = `<div class="err">مش قادر أغير كلمة السر: ${esc(e2.message)}</div>`;
-      return;
-    }
-    msg.innerHTML = '<div class="pill t-ok" style="display:block;text-align:center;margin-top:12px">تم تغيير كلمة السر</div>';
-    setTimeout(() => { go('#/'); }, 1200);
   };
+
+  form.onsubmit = (ev) => { ev.preventDefault(); run(); };
+  if (btn) btn.onclick = (ev) => { ev.preventDefault(); run(); };
 }
 
 /* ============ تشغيل ============ */
