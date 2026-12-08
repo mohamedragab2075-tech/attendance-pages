@@ -221,7 +221,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.52';
+const HUB_VER = 'V.53';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -395,7 +395,7 @@ function renderLogin(msg) {
       <label for="em">الإيميل</label>
       <input id="em" type="email" autocomplete="username" inputmode="email" required>
       <label for="pw">الباسورد</label>
-      <input id="pw" type="password" autocomplete="current-password" required>
+      <div class="pw-wrap"><input id="pw" type="password" autocomplete="current-password" required><button class="pw-eye" type="button" data-pw-eye aria-label="إظهار كلمة السر">👁️</button></div>
       <button class="btn" id="login-btn" type="submit">دخول</button>
     </form>
     <div id="login-msg"></div>
@@ -432,7 +432,7 @@ function renderSignup(msg) {
       <label for="em">الإيميل</label>
       <input id="em" type="email" autocomplete="username" inputmode="email" required>
       <label for="pw">الباسورد</label>
-      <input id="pw" type="password" autocomplete="new-password" required>
+      <div class="pw-wrap"><input id="pw" type="password" autocomplete="new-password" required><button class="pw-eye" type="button" data-pw-eye aria-label="إظهار كلمة السر">👁️</button></div>
       <button class="btn" id="signup-btn" type="submit">إنشاء الحساب</button>
     </form>
   </div>`;
@@ -1657,11 +1657,11 @@ function viewChangePassword() {
   <p class="sub">أدخل كلمة السر الحالية والجديدة.</p>
   <form id="chpw-form" novalidate>
     <label class="lbl" for="cp-cur">كلمة السر الحالية</label>
-    <input id="cp-cur" type="password" autocomplete="current-password" required>
+    <div class="pw-wrap"><input id="cp-cur" type="password" autocomplete="current-password" required><button class="pw-eye" type="button" data-pw-eye aria-label="إظهار كلمة السر">👁️</button></div>
     <label class="lbl" for="cp-new">كلمة السر الجديدة</label>
-    <input id="cp-new" type="password" autocomplete="new-password" minlength="8" required>
+    <div class="pw-wrap"><input id="cp-new" type="password" autocomplete="new-password" minlength="8" required><button class="pw-eye" type="button" data-pw-eye aria-label="إظهار كلمة السر">👁️</button></div>
     <label class="lbl" for="cp-new2">تأكيد كلمة السر الجديدة</label>
-    <input id="cp-new2" type="password" autocomplete="new-password" minlength="8" required>
+    <div class="pw-wrap"><input id="cp-new2" type="password" autocomplete="new-password" minlength="8" required><button class="pw-eye" type="button" data-pw-eye aria-label="إظهار كلمة السر">👁️</button></div>
     <div style="height:14px"></div>
     <button class="btn" id="cp-btn" type="submit">حفظ كلمة السر</button>
     <div id="cp-msg" style="margin-top:12px"></div>
@@ -1728,6 +1728,19 @@ function bindChangePassword() {
 }
 
 /* ============ تشغيل ============ */
+document.addEventListener('click', (ev) => {
+  const b = ev.target && ev.target.closest ? ev.target.closest('[data-pw-eye]') : null;
+  if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const wrap = b.closest('.pw-wrap');
+  const inp = wrap ? wrap.querySelector('input') : null;
+  if (!inp) return;
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  b.textContent = show ? '🙈' : '👁️';
+  b.setAttribute('aria-label', show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر');
+});
+
 function showJsError(txt) {
   try {
     let b = document.getElementById('js-err');
