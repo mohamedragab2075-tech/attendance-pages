@@ -115,3 +115,16 @@ input:focus{outline:2px solid var(--ink);outline-offset:-2px}
 .sect{margin:0 0 22px}
 .copy{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--hair);background:transparent;
   color:var(--ink2);font:inherit;font-size:12.5px;cursor:pointer;flex:none}
+
+/* الأجهزة والترخيص */
+input[type=number]{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--hair);border-radius:12px;background:#fff;font:inherit;font-size:15px}
+.dev-form{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.dev-form input{max-width:120px}
+.btn-sm{min-height:48px;padding:0 18px}
+.lbl{display:block;margin:12px 0 6px;font-size:13px;color:var(--ink2)}
+.imgph{height:120px;border:1px solid var(--hair);border-radius:12px;background:#fff}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 16px}
+.stat{border:1px solid var(--hair);border-radius:12px;background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.stat b{font-size:17px;line-height:1.3}
+.stat span{color:var(--ink2);font-size:12px}
+@media (max-width:430px){.top .btn-ghost{padding:0 10px;font-size:12px;white-space:nowrap}}
