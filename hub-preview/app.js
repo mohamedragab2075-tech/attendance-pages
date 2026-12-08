@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٨ ديسمبر، ١:٣٢ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١ و٣٢ دقيقة ظهراً (٨ ديسمبر)';
+const BUILD_STAMP = '٨ ديسمبر، ٢:٣٤ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٣٤ دقيقة ظهراً (٨ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.58';
+const HUB_VER = 'V.59';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1305,6 +1305,9 @@ async function loadDevices(box, appId, cid, flash) {
   const c = clientsById()[cid];
   if (!p || !c) { box.innerHTML = '<div class="empty">العميل مش موجود</div>'; return; }
   const appKey = c.app_key || 'fingerprint';
+  // التطبيقات المنشورة (أندرويد وديسكتوب) بتسأل عن كود التفعيل باسم البرنامج اللي جواها، وهو fingerprint.
+  // إصدار الكود والتحقق منه لازم يبقوا بنفس الاسم، غير كده السيرفر مش بيلاقي الكود.
+  const actApp = c.act_app || 'fingerprint';
   if (!c.control_key || !c.anon_key) { renderLink(box, appId, cid); return; }
   if (!c.server_url) {
     box.innerHTML = `<div class="kv">${kvRow('حالة الربط', 'متربط')}</div><div class="empty">مفيش رابط سيرفر مسجل للعميل — ضيفه من قسم السيرفر الأول</div>`;
@@ -1398,9 +1401,11 @@ async function loadDevices(box, appId, cid, flash) {
   const restoreIn = box.querySelector('#dev-restore');
   const norm = (v) => String(v || '').toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 12);
   const fmt = (v) => norm(v).replace(/(.{4})(?=.)/g, '$1-');
+  // كود التفعيل مش هيكس: فيه كل الحروف والأرقام. بنكبّره ونشيل الشرطات والمسافات بس، من غير قص.
+  const normCode = (v) => String(v || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
   if (codeIn) codeIn.oninput = () => { codeIn.value = fmt(codeIn.value); };
   const verifyIn = box.querySelector('#dev-verify');
-  if (verifyIn) verifyIn.oninput = () => { verifyIn.value = fmt(verifyIn.value); };
+  if (verifyIn) verifyIn.oninput = () => { const pos = verifyIn.selectionStart; verifyIn.value = normCode(verifyIn.value); try { verifyIn.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } };
   const issueBtn = box.querySelector('#dev-issue');
   if (issueBtn) issueBtn.onclick = async () => {
     const dev = norm(codeIn.value);
@@ -1414,18 +1419,18 @@ async function loadDevices(box, appId, cid, flash) {
     let res = null; let note = '';
     try {
       try {
-        res = await clientRpc(c, 'app_client_act_issue', { p_app: appKey, p_key: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
+        res = await clientRpc(c, 'app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
       } catch (e1) {
         if (missingFn(e1)) {
           try {
-            res = await clientRpc(c, 'app_act_issue_admin', { p_app: appKey, p_token: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
+            res = await clientRpc(c, 'app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
           } catch (e2) {
             if (!argErr(e2)) throw e2;
-            res = await clientRpc(c, 'app_act_issue_admin', { p_app: appKey, p_token: c.control_key, p_device: dev, p_restore: restore });
+            res = await clientRpc(c, 'app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore });
             note = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
           }
         } else if (argErr(e1)) {
-          res = await clientRpc(c, 'app_client_act_issue', { p_app: appKey, p_key: c.control_key, p_device: dev, p_restore: restore });
+          res = await clientRpc(c, 'app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore });
           note = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
         } else throw e1;
       }
@@ -1443,11 +1448,11 @@ async function loadDevices(box, appId, cid, flash) {
   const vBtn = box.querySelector('#dev-verify-go');
   if (vBtn) vBtn.onclick = async () => {
     const dev = norm(codeIn.value);
-    const code = norm(verifyIn.value);
+    const code = normCode(verifyIn.value);
     if (dev.length !== 12 || code.length < 10) { msg.innerHTML = '<div class="err">محتاج كود الجهاز فوق، وكود التفعيل هنا.</div>'; return; }
     vBtn.disabled = true; vBtn.textContent = 'بيتحقق…'; msg.innerHTML = '';
     try {
-      const r = await clientRpc(c, 'app_act_verify', { p_app: appKey, p_device: dev, p_code: code });
+      const r = await clientRpc(c, 'app_act_verify', { p_app: actApp, p_device: dev, p_code: code });
       const root3 = Array.isArray(r) ? (r[0] || {}) : (r || {});
       const ok = root3.ok === true && root3.valid === true;
       msg.innerHTML = ok ? '<div class="pill t-ok">الكود صح والجهاز اتفعّل</div>' : `<div class="err">الكود مش مقبول${root3.revoked === true ? ' — الجهاز ملغي من الإدارة' : ''}</div>`;
