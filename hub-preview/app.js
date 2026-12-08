@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٨ ديسمبر، ٢:٣٤ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٣٤ دقيقة ظهراً (٨ ديسمبر)';
+const BUILD_STAMP = '٨ ديسمبر، ٢:٤٢ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٤٢ دقيقة ظهراً (٨ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.59';
+const HUB_VER = 'V.60';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -578,8 +578,9 @@ async function loadDeviceCount() {
   let ok = 0;
   for (const c of linked) {
     const appKey = c.app_key || 'fingerprint';
+    const actApp = c.act_app || 'fingerprint';
     try {
-      const data = await clientRpc(c, 'app_client_limit_get', { p_app: appKey, p_key: c.control_key });
+      const data = await clientRpc(c, 'app_client_limit_get', { p_app: actApp, p_key: c.control_key });
       const root = Array.isArray(data) ? (data[0] || {}) : (data || {});
       const usedRaw = devField(root, ['used', 'used_count', 'active', 'count', 'devices_count']);
       const used = usedRaw != null ? parseInt(usedRaw, 10) : devList(data).filter((x) => x && typeof x === 'object' && !devRevoked(x)).length;
@@ -1316,7 +1317,7 @@ async function loadDevices(box, appId, cid, flash) {
   box.innerHTML = '<div class="empty">بيتحمّل…</div>';
   let data;
   try {
-    data = await clientRpc(c, 'app_client_limit_get', { p_app: appKey, p_key: c.control_key });
+    data = await clientRpc(c, 'app_client_limit_get', { p_app: actApp, p_key: c.control_key });
   } catch (e) {
     const m = String((e && e.message) || e || '');
     if (/bad_key|bad key|invalid|jwt|401|403|مقبول/i.test(m)) {
@@ -1470,7 +1471,7 @@ async function loadDevices(box, appId, cid, flash) {
     if (!(val >= 1 && val <= 500)) { msg.innerHTML = '<div class="err">الحد لازم من ١ لـ ٥٠٠</div>'; return; }
     save.disabled = true; save.textContent = 'بيحفظ…';
     try {
-      await clientRpc(c, 'app_client_limit_set', { p_app: appKey, p_key: c.control_key, p_limit: val });
+      await clientRpc(c, 'app_client_limit_set', { p_app: actApp, p_key: c.control_key, p_limit: val });
       await loadDevices(box, appId, cid, 'اتحفظ الحد الجديد');
     } catch (e) {
       msg.innerHTML = `<div class="err">الحفظ مامشيش: ${esc(/bad_key/i.test(e.message) ? 'المفتاح مش مقبول' : e.message)}</div>`;
@@ -1550,7 +1551,7 @@ async function loadDevices(box, appId, cid, flash) {
       }
       b.disabled = true; b.textContent = 'بيمسح…';
       try {
-        await clientRpc(c, 'app_client_device_delete', { p_app: appKey, p_key: c.control_key, p_device: dev });
+        await clientRpc(c, 'app_client_device_delete', { p_app: actApp, p_key: c.control_key, p_device: dev });
         await loadDevices(box, appId, cid, 'اتمسح الجهاز');
       } catch (e) {
         msg.innerHTML = `<div class="err">المسح مامشيش: ${esc(/schema cache|function|404/i.test(String(e.message)) ? 'مسح الجهاز محتاج تحديث سيرفر العميل — استخدم «إلغاء الجهاز» دلوقتي' : e.message)}</div>`;
