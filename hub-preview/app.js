@@ -10,17 +10,12 @@ const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+// وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
+const BUILD_STAMP = '٨ ديسمبر، ١:٣٢ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١ و٣٢ دقيقة ظهراً (٨ ديسمبر)';
 
 function stampNow() {
-  const now = new Date();
-  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric', hour12: false }).formatToParts(now);
-  const g = (t) => (p.find((x) => x.type === t) || { value: '0' }).value;
-  const h = parseInt(g('hour'), 10) % 24;
-  const h12 = h % 12 || 12;
-  const part = h < 12 ? 'صباحاً' : h < 15 ? 'ظهراً' : h < 18 ? 'عصراً' : 'مساءً';
-  const m = parseInt(g('minute'), 10);
-  const mtxt = m ? ` و${ar(m)} دقيقة` : '';
-  return `آخر تحديث للصفحة الساعة ${ar(h12)}${mtxt} ${part} (${ar(parseInt(g('day'), 10))} ${MONTHS[parseInt(g('month'), 10) - 1]})`;
+  return BUILD_STAMP_LONG;
 }
 
 /* ============ حالة سيرفرات المشاريع ============ */
@@ -221,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.54';
+const HUB_VER = 'V.58';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -562,9 +557,7 @@ function viewAppLog(id) {
 }
 
 function shortStamp() {
-  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
-  const g = (t) => (p.find((x) => x.type === t) || { value: '0' }).value;
-  return `${ar(parseInt(g('day'), 10))} ${MONTHS[parseInt(g('month'), 10) - 1]}، ${ar(parseInt(g('hour'), 10) % 24)}:${ar(g('minute'))}`;
+  return BUILD_STAMP;
 }
 
 function statStrip() {
@@ -933,7 +926,7 @@ async function clientRpc(c, name, body) {
   }
   if (data && typeof data === 'object') {
     const first = Array.isArray(data) ? (data[0] || null) : data;
-    if (first && first.ok === false) throw new Error(String(first.error || first.message || 'bad_key'));
+    if (first && first.ok === false) { const er = new Error(String(first.error || first.err || first.message || 'bad_key')); er.payload = first; throw er; }
   }
   return data;
 }
@@ -962,11 +955,13 @@ async function saveClientKeys(cid, patch) {
   if (data) { const i = D.clients.findIndex((x) => x.id === cid); if (i >= 0) D.clients[i] = data; }
 }
 
-function renderLink(box, appId, cid, note) {
+function renderLink(box, appId, cid, note, bad) {
   const c = clientsById()[cid] || {};
   const hasAnon = !!(c.anon_key && String(c.anon_key).trim());
+  const hasCk = !!(c.control_key && String(c.control_key).trim());
+  const linkState = bad ? 'المفتاح مش مقبول' : ((hasCk && hasAnon && c.server_url) ? 'مربوط' : 'مش مربوط');
   box.innerHTML = `
-    <div class="kv">${kvRow('حالة الربط', 'لسه متربط')}</div>
+    <div class="kv">${kvRow('حالة الربط', linkState)}</div>
     <h2>ربط الترخيص</h2>
     <p class="sub">${hasAnon ? 'مفتاح المشروع العام متسجل خلاص. الصق مفتاح التحكم بس.' : 'الصق المفتاحين مرة واحدة. بعد الربط مش هيظهروا تاني في الصفحة.'}</p>
     ${note ? `<div class="err">${esc(note)}</div>` : ''}
@@ -1281,6 +1276,30 @@ async function loadSubscription(box, appId, cid, flash) {
   };
 }
 
+const ISSUE_ERRS = {
+  auth: 'المفتاح مش مقبول على سيرفر العميل — اربط مفتاح التحكم تاني من قسم «الأجهزة والترخيص».',
+  bad_key: 'المفتاح مش مقبول على سيرفر العميل — اربط مفتاح التحكم تاني من قسم «الأجهزة والترخيص».',
+  not_admin: 'المفتاح مش مقبول كصلاحية إدارة على سيرفر العميل.',
+  app: 'التطبيق مش معرّف على سيرفر العميل (app_key غلط).',
+  bad_app: 'التطبيق مش معرّف على سيرفر العميل (app_key غلط).',
+  device: 'كود الجهاز مش صح — لازم ١٢ حرف/رقم.',
+  bad_device: 'كود الجهاز مش صح — لازم ١٢ حرف/رقم.',
+  device_revoked: 'الجهاز ده ملغي — علّم على «إرجاع جهاز ملفي» وأصدر كود جديد.',
+  limit: 'وصلت لحد الأجهزة المسموح على السيرفر.',
+  issue: 'السيرفر رفض الإصدار من غير سبب واضح.',
+};
+function issueErrMsg(e) {
+  const raw = String((e && e.message) || e || '').trim();
+  const code = raw.toLowerCase();
+  const p = (e && e.payload) || {};
+  let txt = ISSUE_ERRS[code] || '';
+  if (/limit/i.test(code) && p.used != null && p.limit != null) {
+    txt = 'وصلت لحد الأجهزة: مستخدم ' + ar(p.used) + ' من ' + ar(p.limit) + '. زوّد الحد أو الغِ جهاز الأول.';
+  }
+  if (!txt) txt = 'السيرفر رفض الإصدار.';
+  return txt + (raw ? ' <span class="solo">(' + esc(raw) + ')</span>' : '');
+}
+
 async function loadDevices(box, appId, cid, flash) {
   const p = programsById()[appId];
   const c = clientsById()[cid];
@@ -1303,7 +1322,7 @@ async function loadDevices(box, appId, cid, flash) {
         <div style="height:12px"></div>
         <button class="btn" id="dev-relink" type="button">إعادة الربط</button>`;
       const rb = box.querySelector('#dev-relink');
-      if (rb) rb.onclick = () => renderLink(box, appId, cid, 'الصق مفتاحين جداد');
+      if (rb) rb.onclick = () => renderLink(box, appId, cid, 'الصق مفتاحين جداد', true);
       return;
     }
     box.innerHTML = `<div class="err">مش قادر أوصل لسيرفر العميل: ${esc(m)}</div>`;
@@ -1342,6 +1361,7 @@ async function loadDevices(box, appId, cid, flash) {
   box.innerHTML = `
     ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
     <div class="kv">
+      ${kvRow('حالة الربط', 'مربوط')}
       ${kvRow('مستخدم من حد الأجهزة', `${ar(used)} من ${(limit == null || limit <= 0) ? 'غير محدد' : ar(limit)}`)}
       ${kvRow('التطبيق', c.app_label || 'حضور وغياب')}
     </div>
@@ -1387,14 +1407,25 @@ async function loadDevices(box, appId, cid, flash) {
     const nm = String(nameIn.value || '').trim();
     if (dev.length !== 12) { msg.innerHTML = '<div class="err">اكتب كود الجهاز كامل: ١٢ حرف/رقم.</div>'; return; }
     issueBtn.disabled = true; issueBtn.textContent = 'بيصدر…'; msg.innerHTML = ''; out.innerHTML = '';
-    // بنبعت p_name بالاسم دايماً (حتى لو فاضي) عشان النداء يروح للنسخة الجديدة من الدالة
-    const base = { p_app: appKey, p_token: c.control_key, p_device: dev, p_restore: !!(restoreIn && restoreIn.checked), p_name: nm };
+    // الإصدار عن طريق app_client_act_issue (بتتحقق بمفتاح التحكم). لو سيرفر العميل لسه مفيهوش الدالة، بنرجع للقديمة.
+    const restore = !!(restoreIn && restoreIn.checked);
+    const argErr = (e) => /p_name|argument|schema cache|function|404/i.test(String((e && e.message) || e));
+    const missingFn = (e) => /PGRST202|not find|does not exist|404/i.test(String((e && e.message) || e));
     let res = null; let note = '';
     try {
-      try { res = await clientRpc(c, 'app_act_issue_admin', base); }
-      catch (e1) {
-        if (/p_name|argument|schema cache|function|404/i.test(String((e1 && e1.message) || e1))) {
-          res = await clientRpc(c, 'app_act_issue_admin', { p_app: appKey, p_token: c.control_key, p_device: dev, p_restore: !!(restoreIn && restoreIn.checked) });
+      try {
+        res = await clientRpc(c, 'app_client_act_issue', { p_app: appKey, p_key: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
+      } catch (e1) {
+        if (missingFn(e1)) {
+          try {
+            res = await clientRpc(c, 'app_act_issue_admin', { p_app: appKey, p_token: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
+          } catch (e2) {
+            if (!argErr(e2)) throw e2;
+            res = await clientRpc(c, 'app_act_issue_admin', { p_app: appKey, p_token: c.control_key, p_device: dev, p_restore: restore });
+            note = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
+          }
+        } else if (argErr(e1)) {
+          res = await clientRpc(c, 'app_client_act_issue', { p_app: appKey, p_key: c.control_key, p_device: dev, p_restore: restore });
           note = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
         } else throw e1;
       }
@@ -1404,7 +1435,7 @@ async function loadDevices(box, appId, cid, flash) {
         ? `<div class="kv"><div class="kv-i"><b dir="ltr" style="font-size:20px;letter-spacing:1px">${esc(String(got))}</b><span>كود التفعيل — ابعته لصاحب الجهاز</span></div></div>${note}`
         : `<p class="solo">${esc(String(JSON.stringify(root2)).slice(0, 240))}</p>${note}`;
     } catch (e) {
-      msg.innerHTML = `<div class="err">الإصدار مامشيش: ${esc(/bad_key/i.test(String(e.message)) ? 'المفتاح مش مقبول' : e.message)}</div>`;
+      msg.innerHTML = `<div class="err">الإصدار مامشيش: ${issueErrMsg(e)}</div>`;
     } finally {
       issueBtn.disabled = false; issueBtn.textContent = 'إصدار كود';
     }
