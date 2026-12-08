@@ -173,3 +173,10 @@ input[type=text]{width:100%;min-height:48px;padding:0 14px;border:1px solid var(
 .flogo::after{content:'';position:absolute;top:-2px;left:-2px;width:6px;height:6px;border-radius:50%;
   background:#e0b13a;box-shadow:0 0 0 2px rgba(224,177,58,.25)}
 .foot-t{line-height:1.4}
+
+/* عين إظهار/إخفاء كلمة السر جوه الخانة */
+.pw-wrap{position:relative;margin:0 0 14px}
+.pw-wrap input{margin:0;padding-left:46px}
+.pw-eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;
+  border:0;background:transparent;font-size:17px;line-height:1;cursor:pointer;color:var(--ink2);border-radius:10px}
+.pw-eye:active{background:rgba(0,0,0,.06)}
