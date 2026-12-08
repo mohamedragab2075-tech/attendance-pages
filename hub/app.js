@@ -11,7 +11,7 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٨ ديسمبر، ١:٢٣ م';
+const BUILD_STAMP = '٨ ديسمبر، ١:٢٤ م';
 
 function stampNow() {
   const now = new Date();
@@ -223,7 +223,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.55';
+const HUB_VER = 'V.56';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1344,6 +1344,7 @@ async function loadDevices(box, appId, cid, flash) {
   box.innerHTML = `
     ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
     <div class="kv">
+      ${kvRow('حالة الربط', 'مربوط')}
       ${kvRow('مستخدم من حد الأجهزة', `${ar(used)} من ${(limit == null || limit <= 0) ? 'غير محدد' : ar(limit)}`)}
       ${kvRow('التطبيق', c.app_label || 'حضور وغياب')}
     </div>
