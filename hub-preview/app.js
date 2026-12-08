@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٨ ديسمبر، ٦:٠٣ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٦ و٣ دقيقة مساءً (٨ ديسمبر)';
+const BUILD_STAMP = '٩ ديسمبر، ١٢:١٨ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و١٨ دقيقة صباحاً (٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.70';
+const HUB_VER = 'V.71';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1416,7 +1416,7 @@ async function loadDevices(box, appId, cid, flash) {
       <div class="row-h" style="padding:0 12px 12px;gap:10px;flex-wrap:wrap">
         <button class="btn-ghost" type="button" data-dev="${esc(code)}" data-rev="${rev ? '0' : '1'}">${rev ? 'إرجاع' : 'إلغاء'}</button>
         <button class="btn-ghost" type="button" data-mine="${esc(code)}">${mine ? 'شيل علامة جهازي' : 'ده جهازي'}</button>
-        <button class="btn-ghost" type="button" data-devname="${esc(code)}">تسمية</button>
+        <button class="btn-ghost" type="button" data-devname="${esc(code)}" data-curname="${esc(custom || '')}">تسمية</button>
         <button class="btn-ghost" type="button" data-del="${esc(code)}">امسح</button>
       </div>
     </div>`;
@@ -1558,9 +1558,10 @@ async function loadDevices(box, appId, cid, flash) {
       if (!row || row.querySelector('.devname')) return;
       row.insertAdjacentHTML('beforeend', `<div class="devname" style="padding:0 12px 12px;display:flex;gap:8px;flex-wrap:wrap">
         <input type="text" maxlength="60" placeholder="اسم الجهاز — سيبها فاضية يرجع نوعه" style="flex:1;min-width:180px">
-        <button class="btn-ghost" type="button" data-devname-save="${esc(dev)}">حفظ الاسم</button></div>`);
+        <button class="btn-ghost" type="button" data-devname-save="${esc(dev)}">حفظ الاسم</button>
+        <div class="devname-err" style="flex-basis:100%"></div></div>`);
       const i2 = row.querySelector('.devname input');
-      if (i2) i2.focus();
+      if (i2) { i2.value = b.getAttribute('data-curname') || ''; i2.focus(); i2.select(); }
     };
   });
   box.querySelectorAll('[data-devname-save]').forEach((b) => {
@@ -1571,15 +1572,19 @@ async function loadDevices(box, appId, cid, flash) {
       const val = wrap ? String((wrap.querySelector('input') || {}).value || '').trim() : '';
       b.disabled = true; b.textContent = 'بيحفظ…';
       try {
-        const r = await clientRpc(c, 'app_client_device_name', { p_app: appKey, p_key: c.control_key, p_device: dev, p_name: val });
+        const r = await clientRpc(c, 'app_act_set_name', { p_token: c.control_key, p_app: actApp, p_device: dev, p_name: val });
         const rootN = Array.isArray(r) ? (r[0] || {}) : (r || {});
-        if (rootN.ok === false) throw new Error(rootN.error || 'السيرفر رفض الحفظ');
+        if (rootN && rootN.ok === false) throw new Error(String(rootN.err || rootN.error || 'رفض الحفظ'));
         await loadDevices(box, appId, cid, val ? 'اسم الجهاز اتحفظ' : 'الاسم اتشال ورجع نوع الجهاز');
       } catch (e) {
         const m = String((e && e.message) || e);
-        msg.innerHTML = /404|schema|does not exist|function/i.test(m)
-          ? '<div class="err">تسمية الجهاز محتاجة تحديث سيرفر العميل — الدالة app_client_device_name لسه مش موجودة.</div>'
-          : `<div class="err">الحفظ مامشيش: ${esc(m)}</div>`;
+        let human = 'الحفظ مامشيش: ' + m;
+        if (/auth|bad_key|مقبول/i.test(m)) human = 'السيرفر رفض الحفظ: مفتاح التحكم مش مقبول — راجع ربط العميل من قسم السيرفر.';
+        else if (/not_?found/i.test(m)) human = 'الجهاز ده مش موجود على سيرفر العميل، فمفيش اسم يتحفظ.';
+        else if (/404|PGRST202|schema|does not exist|function/i.test(m)) human = 'تسمية الجهاز محتاجة تحديث سيرفر العميل — الدالة app_act_set_name لسه مش موجودة.';
+        const html = `<div class="err">${esc(human)}</div>`;
+        const eBox = wrap ? wrap.querySelector('.devname-err') : null;
+        if (eBox) eBox.innerHTML = html; else msg.innerHTML = html;
         b.disabled = false; b.textContent = 'حفظ الاسم';
       }
     };
