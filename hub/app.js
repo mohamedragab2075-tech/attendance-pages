@@ -10,6 +10,8 @@ const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+// وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
+const BUILD_STAMP = '٨ ديسمبر، ١:٢٣ م';
 
 function stampNow() {
   const now = new Date();
@@ -221,7 +223,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.54';
+const HUB_VER = 'V.55';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -562,9 +564,7 @@ function viewAppLog(id) {
 }
 
 function shortStamp() {
-  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
-  const g = (t) => (p.find((x) => x.type === t) || { value: '0' }).value;
-  return `${ar(parseInt(g('day'), 10))} ${MONTHS[parseInt(g('month'), 10) - 1]}، ${ar(parseInt(g('hour'), 10) % 24)}:${ar(g('minute'))}`;
+  return BUILD_STAMP;
 }
 
 function statStrip() {
@@ -962,11 +962,13 @@ async function saveClientKeys(cid, patch) {
   if (data) { const i = D.clients.findIndex((x) => x.id === cid); if (i >= 0) D.clients[i] = data; }
 }
 
-function renderLink(box, appId, cid, note) {
+function renderLink(box, appId, cid, note, bad) {
   const c = clientsById()[cid] || {};
   const hasAnon = !!(c.anon_key && String(c.anon_key).trim());
+  const hasCk = !!(c.control_key && String(c.control_key).trim());
+  const linkState = bad ? 'المفتاح مش مقبول' : ((hasCk && hasAnon && c.server_url) ? 'مربوط' : 'مش مربوط');
   box.innerHTML = `
-    <div class="kv">${kvRow('حالة الربط', 'لسه متربط')}</div>
+    <div class="kv">${kvRow('حالة الربط', linkState)}</div>
     <h2>ربط الترخيص</h2>
     <p class="sub">${hasAnon ? 'مفتاح المشروع العام متسجل خلاص. الصق مفتاح التحكم بس.' : 'الصق المفتاحين مرة واحدة. بعد الربط مش هيظهروا تاني في الصفحة.'}</p>
     ${note ? `<div class="err">${esc(note)}</div>` : ''}
@@ -1303,7 +1305,7 @@ async function loadDevices(box, appId, cid, flash) {
         <div style="height:12px"></div>
         <button class="btn" id="dev-relink" type="button">إعادة الربط</button>`;
       const rb = box.querySelector('#dev-relink');
-      if (rb) rb.onclick = () => renderLink(box, appId, cid, 'الصق مفتاحين جداد');
+      if (rb) rb.onclick = () => renderLink(box, appId, cid, 'الصق مفتاحين جداد', true);
       return;
     }
     box.innerHTML = `<div class="err">مش قادر أوصل لسيرفر العميل: ${esc(m)}</div>`;
