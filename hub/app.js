@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.69';
+const HUB_VER = 'V.70';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1704,7 +1704,7 @@ function viewMedia() {
       <h2>${esc(ch.name)}</h2>
       ${ch.href ? `<p class="note">${esc(ch.href)}</p>` : ''}
       <div class="kv">${ss.map((s) => `<div class="chstat"><div class="t"><b>${esc(s.value == null ? '—' : s.value)}</b><span>${esc(s.label)}</span></div>${s.note ? `<small>${esc(s.note)}</small>` : ''}</div>`).join('') || '<div class="empty">مفيش أرقام لسه</div>'}</div>
-      ${vv.length ? `<h3>الفيديوهات (${ar(vv.length)})</h3><div class="rows">${vv.map((v) => `<div class="row"><div class="row-h"><span class="dot t-info">•</span><span class="row-n">${v.href ? `<a href="${esc(v.href)}" target="_blank" rel="noopener">${esc(v.title)}</a>` : esc(v.title)}</span>${v.views ? pill('info', v.views) : ''}</div></div>`).join('')}</div>` : ''}
+      ${vv.length ? `<h3>الفيديوهات (${ar(vv.length)})</h3><div class="rows">${vv.map((v) => `<div class="row"><div class="row-h"><span class="dot t-info">•</span><span class="row-n">${v.href ? `<a href="${esc(v.href)}" target="_blank" rel="noopener">${esc(v.title)}</a>` : esc(v.title)}</span>${v.views ? pill('info', v.views) : ''}${v.likes ? pill('mute', '❤️ ' + v.likes) : ''}</div></div>`).join('')}</div>` : ''}
       ${ch.foot ? `<p class="note">${esc(ch.foot)}</p>` : ''}
     </section>`;
   }).join('')}
