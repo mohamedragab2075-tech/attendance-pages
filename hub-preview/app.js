@@ -221,7 +221,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.53';
+const HUB_VER = 'V.54';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1067,11 +1067,52 @@ async function loadAccounts(box, appId, cid) {
       </div>
     </div>`;
   }).join('');
-  box.innerHTML = list
+  const addCard = `<div class="addacc">
+    <h3>➕ إضافة حساب</h3>
+    <label class="lbl" for="acc-new-user">اليوزرنيم (٣ حروف على الأقل)</label>
+    <input id="acc-new-user" type="text" autocomplete="off" spellcheck="false" dir="ltr" placeholder="username">
+    <label class="lbl" for="acc-new-name">الاسم الظاهر (اختياري)</label>
+    <input id="acc-new-name" type="text" autocomplete="off" placeholder="مثال: م. سامي">
+    <label class="lbl" for="acc-new-role">الدور</label>
+    <select id="acc-new-role"><option value="user">مستخدم</option><option value="owner">مالك</option></select>
+    <label class="lbl" for="acc-new-pass">كلمة السر (٦ حروف على الأقل)</label>
+    <div class="pw-wrap"><input id="acc-new-pass" type="password" autocomplete="new-password" placeholder="كلمة السر"><button class="pw-eye" type="button" data-pw-eye aria-label="إظهار كلمة السر">👁️</button></div>
+    <button class="btn" id="acc-new-go" type="button">إضافة الحساب</button>
+    <div id="acc-new-msg"></div>
+  </div>`;
+  box.innerHTML = addCard + (list
     ? `<div class="rows">${list}</div><div id="acc-edit"></div><div id="acc-msg"></div>`
-    : '<div class="empty">مفيش حسابات مسجلة على سيرفر العميل</div>';
+    : '<div class="empty">مفيش حسابات مسجلة على سيرفر العميل</div>');
 
   const msg = box.querySelector('#acc-msg');
+  const addMsg = box.querySelector('#acc-new-msg');
+  const addGo = box.querySelector('#acc-new-go');
+  if (addGo) addGo.onclick = async () => {
+    const u = String((box.querySelector('#acc-new-user') || {}).value || '').trim();
+    const nm = String((box.querySelector('#acc-new-name') || {}).value || '').trim();
+    const ro = String((box.querySelector('#acc-new-role') || {}).value || 'user');
+    const pw = String((box.querySelector('#acc-new-pass') || {}).value || '');
+    const say2 = (h) => { if (addMsg) addMsg.innerHTML = h; };
+    if (u.length < 3) { say2('<div class="err">اليوزرنيم ٣ حروف على الأقل</div>'); return; }
+    if (pw.length < 6) { say2('<div class="err">كلمة السر ٦ حروف على الأقل</div>'); return; }
+    addGo.disabled = true; addGo.textContent = 'بيضيف…'; say2('');
+    try {
+      const r = await clientRpc(c, 'app_client_account_create', { p_app: appKeyAcc, p_key: c.control_key, p_username: u, p_name: nm, p_role: ro, p_password: pw });
+      const rr = Array.isArray(r) ? (r[0] || {}) : (r || {});
+      if (rr.ok === false) {
+        const map = { bad_key: 'المفتاح مش مقبول', bad_username: 'اليوزرنيم قصير', bad_password: 'كلمة السر قصيرة', exists: 'اليوزرنيم موجود بالفعل' };
+        throw new Error(map[rr.error] || rr.error || 'السيرفر رفض الإضافة');
+      }
+      await loadAccounts(box, appId, cid);
+      return;
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      say2(/404|schema|does not exist|function/i.test(m)
+        ? '<div class="err">إضافة الحساب محتاجة تحديث سيرفر العميل — الدالة app_client_account_create لسه مش موجودة.</div>'
+        : `<div class="err">الإضافة مامشيتش: ${esc(m)}</div>`);
+      addGo.disabled = false; addGo.textContent = 'إضافة الحساب';
+    }
+  };
   const panel = box.querySelector('#acc-edit');
   const appKeyAcc = c.app_key || 'fingerprint';
   const stToAr = (v) => {
