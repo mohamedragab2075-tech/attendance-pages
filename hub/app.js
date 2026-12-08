@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٩ ديسمبر، ١٢:٢٢ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٢٢ دقيقة صباحاً (٩ ديسمبر)';
+const BUILD_STAMP = '٩ ديسمبر، ١٢:٢٧ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٢٧ دقيقة صباحاً (٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.72';
+const HUB_VER = 'V.73';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1266,42 +1266,47 @@ async function loadSubscription(box, appId, cid, flash) {
     box.innerHTML = '<div class="empty">الاشتراك بيظهر بعد ربط مفتاح التحكم من قسم «الأجهزة والترخيص».</div>';
     return;
   }
-  let rows = [];
+  let st = null;
   try {
-    const data = await clientRpc(c, 'app_client_license_list', { p_token: c.control_key });
-    rows = data && Array.isArray(data.rows) ? data.rows : [];
+    st = await clientRpc(c, 'app_license_state', { p_token: c.control_key });
   } catch (e) {
-    const m = /auth/i.test(e.message) ? 'المفتاح مش مقبول على سيرفر العميل' : e.message;
-    box.innerHTML = `<div class="err">مقدرتش أقرا الاشتراك: ${esc(m)}</div>`;
+    box.innerHTML = `<div class="err">مقدرتش أقرا الترخيص من سيرفر العميل: ${esc(licErrMsg(e))}</div>`;
     return;
   }
-  const has = rows.length > 0;
-  const r = has ? rows[0] : {};
+  let r = {};
+  try {
+    const data = await clientRpc(c, 'app_client_license_list', { p_token: c.control_key });
+    r = data && Array.isArray(data.rows) && data.rows[0] ? data.rows[0] : {};
+  } catch (e) { r = {}; }
+  const stObj = st || {};
+  const exp = stObj.expires_at ? String(stObj.expires_at).slice(0, 10) : '';
+  const maxdev = stObj.max_devices != null ? String(stObj.max_devices) : '';
+  const stt = String(stObj.status || 'active').toLowerCase() === 'suspended' ? 'suspended' : 'active';
+  const days = stObj.days_left != null ? stObj.days_left : null;
+  const expired = stObj.expired === true;
+  const trial = stObj.is_trial === true;
+  const stateLabel = expired ? 'منتهي' : (stt === 'suspended' ? 'موقوف' : (trial ? 'تجربة شغالة' : 'نشط'));
   const ref = r.ref || deriveRef(c);
-  const exp = r.expires_on ? String(r.expires_on).slice(0, 10) : '';
-  const st = String(r.status || 'active').toLowerCase() === 'suspended' ? 'suspended' : 'active';
-  const maxdev = r.max_devices != null ? r.max_devices : '';
-  const upd = r.updated_at ? String(r.updated_at).slice(0, 10) : '';
   box.innerHTML = `
     ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
-    ${has ? '' : '<div class="empty">مفيش اشتراك مسجل على سيرفر العميل لسه — حدد تاريخ الانتهاء واضغط حفظ عشان يتعمل.</div>'}
+    ${expired ? '<div class="err">الترخيص منتهي على سيرفر العميل — البرنامج بيقف عند التاريخ ده.</div>' : ''}
     <div class="kv">
       ${kvRow('الشركة', r.company || c.name)}
-      ${kvRow('الحالة', licStatusLabel(r))}
+      ${kvRow('الحالة', stateLabel)}
       ${kvRow('تاريخ الانتهاء', exp || 'مفتوح')}
-      ${kvRow('الأيام الباقية', licDaysText(r))}
-      ${kvRow('حد الأجهزة (الأقصى)', maxdev === '' ? 'مش محدد' : String(maxdev))}
+      ${kvRow('الأيام الباقية', days == null ? '—' : ar(days))}
+      ${kvRow('حد الأجهزة (الأقصى)', maxdev || 'مش محدد')}
       ${kvRow('المرجع', ref || 'مش محدد')}
       ${r.note ? kvRow('ملاحظة', r.note) : ''}
-      ${upd ? kvRow('آخر تحديث', upd) : ''}
     </div>
-    <h2>تعديل الاشتراك</h2>
+    <p class="sub">الأرقام دي مقروءة من app_licenses على سيرفر العميل — نفس المصدر اللي بيمنع الشغل.</p>
+    <h2>تعديل الترخيص</h2>
     <label class="lbl" for="sub-exp">تاريخ الانتهاء</label>
     <input id="sub-exp" type="date" value="${esc(exp)}">
     <label class="lbl" for="sub-status">الحالة</label>
     <select id="sub-status">
-      <option value="active"${st === 'active' ? ' selected' : ''}>نشط</option>
-      <option value="suspended"${st === 'suspended' ? ' selected' : ''}>موقوف</option>
+      <option value="active"${stt === 'active' ? ' selected' : ''}>نشط</option>
+      <option value="suspended"${stt === 'suspended' ? ' selected' : ''}>موقوف</option>
     </select>
     <label class="lbl" for="sub-maxdev">حد الأجهزة</label>
     <input id="sub-maxdev" type="number" min="1" step="1" value="${esc(maxdev === '' ? 1 : maxdev)}">
@@ -1309,7 +1314,7 @@ async function loadSubscription(box, appId, cid, flash) {
     <input id="sub-note" type="text" value="${esc(r.note || '')}">
     <div style="height:12px"></div>
     <button class="btn" id="sub-save" type="button">حفظ على سيرفر العميل</button>
-    <p class="sub">لو سبته فاضي، الترخيص بيبقى مفتوح بدون تاريخ انتهاء.</p>
+    <p class="sub">تاريخ الانتهاء بيتحفظ بدالة app_client_expires_set وبيتحط آخر لحظة من اليوم بتوقيت القاهرة.</p>
     <div id="sub-msg"></div>`;
   const saveBtn = box.querySelector('#sub-save');
   const msg = box.querySelector('#sub-msg');
@@ -1318,22 +1323,38 @@ async function loadSubscription(box, appId, cid, flash) {
     const status = box.querySelector('#sub-status').value;
     const maxdevVal = parseInt(box.querySelector('#sub-maxdev').value, 10);
     const note = (box.querySelector('#sub-note').value || '').trim();
+    if (!expires) { msg.innerHTML = '<div class="err">اختار تاريخ انتهاء الأول.</div>'; return; }
     if (!maxdevVal || maxdevVal < 1) { msg.innerHTML = '<div class="err">حد الأجهزة لازم ١ أو أكتر</div>'; return; }
-    saveBtn.disabled = true; saveBtn.textContent = 'بيحفظ…';
+    saveBtn.disabled = true; saveBtn.textContent = 'بيحفظ…'; msg.innerHTML = '';
+    let serverDate = '';
     try {
-      const res = await clientRpc(c, 'app_client_license_set', {
+      const res1 = await clientRpc(c, 'app_client_license_set', {
         p_token: c.control_key, p_ref: ref, p_company: r.company || c.name,
-        p_expires: expires || null, p_maxdev: maxdevVal, p_status: status, p_note: note,
+        p_expires: expires, p_maxdev: maxdevVal, p_status: status, p_note: note,
       });
-      if (!res || res.ok === false) throw new Error((res && (res.err || res.error)) || 'السيرفر رفض التعديل');
-      try { await saveClientKeys(cid, { license_expires: expires || null, license_devices: maxdevVal }); } catch (e2) {}
-      await loadSubscription(box, appId, cid, 'اتحفظ على سيرفر العميل');
+      if (res1 && res1.ok === false) throw new Error(String(res1.err || res1.error || 'السيرفر رفض التعديل'));
+      const res2 = await clientRpc(c, 'app_client_expires_set', {
+        p_app: c.app_key || 'fingerprint', p_key: c.control_key, p_expires: expires, p_note: note || null,
+      });
+      const root2 = Array.isArray(res2) ? (res2[0] || {}) : (res2 || {});
+      if (root2 && root2.ok === false) throw new Error(String(root2.err || root2.error || 'السيرفر رفض التاريخ'));
+      if (root2 && root2.expires_at) serverDate = String(root2.expires_at).slice(0, 10);
+      try { await saveClientKeys(cid, { license_expires: expires, license_devices: maxdevVal }); } catch (e2) {}
+      await loadSubscription(box, appId, cid, 'اتحفظ على السيرفر' + (serverDate ? ' — السيرفر رجّع ' + serverDate : ''));
     } catch (e) {
-      const m = /auth/i.test(e.message) ? 'المفتاح مش مقبول على سيرفر العميل' : e.message;
-      msg.innerHTML = `<div class="err">الحفظ مامشيش: ${esc(m)}</div>`;
+      msg.innerHTML = `<div class="err">الحفظ مامشيش: ${esc(licErrMsg(e))}</div>`;
       saveBtn.disabled = false; saveBtn.textContent = 'حفظ على سيرفر العميل';
     }
   };
+}
+
+function licErrMsg(e) {
+  const m = String((e && e.message) || e || '');
+  if (/bad_key|auth|token|مفتاح/i.test(m)) return 'المفتاح مش مقبول على سيرفر العميل — اربط مفتاح التحكم تاني من قسم «الأجهزة والترخيص».';
+  if (/past_date/i.test(m)) return 'التاريخ فات — لازم تختار تاريخ في المستقبل.';
+  if (/bad_expires/i.test(m)) return 'تاريخ الانتهاء مش مفهوم — اختار تاريخ صح.';
+  if (/not_admin/i.test(m)) return 'المفتاح مش مقبول كصلاحية إدارة على سيرفر العميل.';
+  return m;
 }
 
 const ISSUE_ERRS = {
