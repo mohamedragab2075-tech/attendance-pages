@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٩ ديسمبر، ١٢:١٨ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و١٨ دقيقة صباحاً (٩ ديسمبر)';
+const BUILD_STAMP = '٩ ديسمبر، ١٢:٢٢ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٢٢ دقيقة صباحاً (٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.71';
+const HUB_VER = 'V.72';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1562,10 +1562,11 @@ async function loadDevices(box, appId, cid, flash) {
         <div class="devname-err" style="flex-basis:100%"></div></div>`);
       const i2 = row.querySelector('.devname input');
       if (i2) { i2.value = b.getAttribute('data-curname') || ''; i2.focus(); i2.select(); }
+      const sv = row.querySelector('[data-devname-save]');
+      if (sv) sv.onclick = (ev) => saveDevName(sv, ev);
     };
   });
-  box.querySelectorAll('[data-devname-save]').forEach((b) => {
-    b.onclick = async (ev) => {
+  const saveDevName = async (b, ev) => {
       if (ev) { ev.preventDefault(); ev.stopPropagation(); }
       const dev = b.getAttribute('data-devname-save');
       const wrap = b.closest('.devname');
@@ -1587,8 +1588,8 @@ async function loadDevices(box, appId, cid, flash) {
         if (eBox) eBox.innerHTML = html; else msg.innerHTML = html;
         b.disabled = false; b.textContent = 'حفظ الاسم';
       }
-    };
-  });
+  };
+  box.querySelectorAll('[data-devname-save]').forEach((b) => { b.onclick = (ev) => saveDevName(b, ev); });
   box.querySelectorAll('[data-dev]').forEach((b) => {
     b.onclick = async (ev) => {
       if (ev) { ev.preventDefault(); ev.stopPropagation(); }
