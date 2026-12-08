@@ -11,18 +11,11 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٨ ديسمبر، ١:٢٤ م';
+const BUILD_STAMP = '٨ ديسمبر، ١:٢٦ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١ و٢٦ دقيقة ظهراً (٨ ديسمبر)';
 
 function stampNow() {
-  const now = new Date();
-  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric', hour12: false }).formatToParts(now);
-  const g = (t) => (p.find((x) => x.type === t) || { value: '0' }).value;
-  const h = parseInt(g('hour'), 10) % 24;
-  const h12 = h % 12 || 12;
-  const part = h < 12 ? 'صباحاً' : h < 15 ? 'ظهراً' : h < 18 ? 'عصراً' : 'مساءً';
-  const m = parseInt(g('minute'), 10);
-  const mtxt = m ? ` و${ar(m)} دقيقة` : '';
-  return `آخر تحديث للصفحة الساعة ${ar(h12)}${mtxt} ${part} (${ar(parseInt(g('day'), 10))} ${MONTHS[parseInt(g('month'), 10) - 1]})`;
+  return BUILD_STAMP_LONG;
 }
 
 /* ============ حالة سيرفرات المشاريع ============ */
@@ -223,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.56';
+const HUB_VER = 'V.57';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
