@@ -208,6 +208,11 @@ function devType(ua) {
 }
 
 // هل ده الجهاز اللي فاتح منه دلوقتي؟ نفس الـUA وظهور خلال آخر ٥ دقايق
+const ownDevKey = (cid) => 'hub_own_dev_' + String(cid || '');
+const normDev = (v) => String(v || '').toUpperCase().replace(/[^0-9A-F]/g, '');
+function getOwnDev(cid) { try { return normDev(localStorage.getItem(ownDevKey(cid)) || ''); } catch (e) { return ''; } }
+function setOwnDev(cid, dev) { try { const v = normDev(dev); if (v) localStorage.setItem(ownDevKey(cid), v); } catch (e) {} }
+
 function isThisDevice(ua, seen) {
   if (!ua || String(ua) !== navigator.userAgent) return false;
   const d = new Date(seen);
@@ -216,7 +221,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.48';
+const HUB_VER = 'V.50';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -397,6 +402,7 @@ function renderLogin(msg) {
     <div class="or">أو</div>
     <div class="soon">🔒 الدخول بجوجل هيتفعّل قريب</div>
     <p class="stamp">${esc(stampNow())}</p>
+    ${footer()}
   </div>`;
 
   const form = document.getElementById('login-form');
@@ -1044,7 +1050,8 @@ async function loadAccounts(box, appId, cid) {
     if (/expired/.test(v)) return { txt: 'منتهي', tone: 't-bad' };
     return { txt: 'غير معروف', tone: '' };
   };
-  const sorted = rows.slice().sort((a, b) => (isOwner(b) ? 1 : 0) - (isOwner(a) ? 1 : 0) || String(a.username || '').localeCompare(String(b.username || '')));
+  const live = rows.filter((r) => !/deleted|removed|محذوف/i.test(String((r && r.status) || '')));
+  const sorted = live.slice().sort((a, b) => (isOwner(b) ? 1 : 0) - (isOwner(a) ? 1 : 0) || String(a.username || '').localeCompare(String(b.username || '')));
   const list = sorted.map((r) => {
     const si = stInfo(r);
     const st = si.txt;
@@ -1271,6 +1278,7 @@ async function loadDevices(box, appId, cid, flash) {
   const devices = devList(data).filter((x) => x && typeof x === 'object');
   const usedRaw = devField(root, ['used', 'used_count', 'active', 'count', 'devices_count']);
   const used = usedRaw != null ? parseInt(usedRaw, 10) : devices.filter((x) => !devRevoked(x)).length;
+  const ownDev = getOwnDev(cid);
   const rows = devices.length ? devices.map((x) => {
     const code = String(devField(x, ['device', 'device_code', 'code', 'id']) || '—');
     const rev = devRevoked(x);
@@ -1278,12 +1286,14 @@ async function loadDevices(box, appId, cid, flash) {
     const ua = devField(x, ['ua', 'user_agent', 'agent']);
     const custom = devField(x, ['name', 'device_name', 'label']);
     const type = custom ? String(custom) : (devType(ua) || 'جهاز غير معروف');
-    const mine = isThisDevice(ua, seen);
+    const mine = !!ownDev && ownDev === normDev(code);
     return `<div class="row">
       <div class="row-h"><span class="dot ${rev ? 't-bad' : 't-ok'}">•</span><span class="row-n">${esc(type)}${mine ? ` <span class="pill t-info">الجهاز ده</span>` : ''}</span>${pill(rev ? 'bad' : 'ok', rev ? 'ملغي' : 'مفعّل')}</div>
       <p class="solo">${esc(code)} · آخر ظهور: ${esc(fmtWhen(seen))}</p>
       <div class="row-h" style="padding:0 12px 12px;gap:10px;flex-wrap:wrap">
         <button class="btn-ghost" type="button" data-dev="${esc(code)}" data-rev="${rev ? '0' : '1'}">${rev ? 'إرجاع' : 'إلغاء'}</button>
+        <button class="btn-ghost" type="button" data-mine="${esc(code)}">${mine ? 'شيل علامة جهازي' : 'ده جهازي'}</button>
+        <button class="btn-ghost" type="button" data-devname="${esc(code)}">تسمية</button>
         <button class="btn-ghost" type="button" data-del="${esc(code)}">امسح</button>
       </div>
     </div>`;
@@ -1369,7 +1379,7 @@ async function loadDevices(box, appId, cid, flash) {
       const root3 = Array.isArray(r) ? (r[0] || {}) : (r || {});
       const ok = root3.ok === true && root3.valid === true;
       msg.innerHTML = ok ? '<div class="pill t-ok">الكود صح والجهاز اتفعّل</div>' : `<div class="err">الكود مش مقبول${root3.revoked === true ? ' — الجهاز ملغي من الإدارة' : ''}</div>`;
-      if (ok) await loadDevices(box, appId, cid, 'الجهاز اتفعّل بالكود');
+      if (ok) { setOwnDev(cid, dev); await loadDevices(box, appId, cid, 'الجهاز اتفعّل بالكود'); }
     } catch (e) {
       msg.innerHTML = `<div class="err">التحقق مامشيش: ${esc(e.message)}</div>`;
     } finally {
@@ -1390,6 +1400,52 @@ async function loadDevices(box, appId, cid, flash) {
       save.disabled = false; save.textContent = 'حفظ';
     }
   };
+  box.querySelectorAll('[data-mine]').forEach((b) => {
+    b.onclick = async (ev) => {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      const dev = normDev(b.getAttribute('data-mine'));
+      const cur = getOwnDev(cid);
+      try {
+        if (cur && cur === dev) localStorage.removeItem(ownDevKey(cid));
+        else localStorage.setItem(ownDevKey(cid), dev);
+      } catch (e) { /* storage blocked */ }
+      await loadDevices(box, appId, cid);
+    };
+  });
+  box.querySelectorAll('[data-devname]').forEach((b) => {
+    b.onclick = (ev) => {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      const dev = b.getAttribute('data-devname');
+      const row = b.closest('.row');
+      if (!row || row.querySelector('.devname')) return;
+      row.insertAdjacentHTML('beforeend', `<div class="devname" style="padding:0 12px 12px;display:flex;gap:8px;flex-wrap:wrap">
+        <input type="text" maxlength="60" placeholder="اسم الجهاز — سيبها فاضية يرجع نوعه" style="flex:1;min-width:180px">
+        <button class="btn-ghost" type="button" data-devname-save="${esc(dev)}">حفظ الاسم</button></div>`);
+      const i2 = row.querySelector('.devname input');
+      if (i2) i2.focus();
+    };
+  });
+  box.querySelectorAll('[data-devname-save]').forEach((b) => {
+    b.onclick = async (ev) => {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      const dev = b.getAttribute('data-devname-save');
+      const wrap = b.closest('.devname');
+      const val = wrap ? String((wrap.querySelector('input') || {}).value || '').trim() : '';
+      b.disabled = true; b.textContent = 'بيحفظ…';
+      try {
+        const r = await clientRpc(c, 'app_client_device_name', { p_app: appKey, p_key: c.control_key, p_device: dev, p_name: val });
+        const rootN = Array.isArray(r) ? (r[0] || {}) : (r || {});
+        if (rootN.ok === false) throw new Error(rootN.error || 'السيرفر رفض الحفظ');
+        await loadDevices(box, appId, cid, val ? 'اسم الجهاز اتحفظ' : 'الاسم اتشال ورجع نوع الجهاز');
+      } catch (e) {
+        const m = String((e && e.message) || e);
+        msg.innerHTML = /404|schema|does not exist|function/i.test(m)
+          ? '<div class="err">تسمية الجهاز محتاجة تحديث سيرفر العميل — الدالة app_client_device_name لسه مش موجودة.</div>'
+          : `<div class="err">الحفظ مامشيش: ${esc(m)}</div>`;
+        b.disabled = false; b.textContent = 'حفظ الاسم';
+      }
+    };
+  });
   box.querySelectorAll('[data-dev]').forEach((b) => {
     b.onclick = async (ev) => {
       if (ev) { ev.preventDefault(); ev.stopPropagation(); }
