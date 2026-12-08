@@ -216,6 +216,8 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
+const HUB_VER = 'V.48';
+
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
   channels: [], stats: [], videos: [], projects: [], sites: [], meta: {}, changelog: [],
@@ -271,7 +273,11 @@ function header() {
 }
 
 function shell(inner) {
-  return `${header()}${srvBars()}<main class="wrap">${inner}<p class="stamp">${esc(stampNow())}</p></main>`;
+  return `${header()}${srvBars()}<main class="wrap">${inner}<p class="stamp">${esc(stampNow())}</p>${footer()}</main>`;
+}
+
+function footer() {
+  return `<footer class="foot"><span class="flogo">MR</span><span class="foot-t">Powered by Eng. Mohamed Ragab · ${HUB_VER}</span></footer>`;
 }
 
 const backBtn = (href, label = 'رجوع') => `<button class="back" type="button" data-go="${esc(href)}"><i>›</i>${esc(label)}</button>`;
