@@ -218,7 +218,7 @@ function isThisDevice(ua, seen) {
 /* ============ الحالة ============ */
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
-  channels: [], stats: [], videos: [], projects: [], sites: [], meta: {},
+  channels: [], stats: [], videos: [], projects: [], sites: [], meta: {}, changelog: [],
 };
 let session = null;
 let LAST_PATH = '';
@@ -241,6 +241,10 @@ async function loadAll() {
     const sites = await sb.from('hub_sites').select('*');
     D.sites = (sites.error ? [] : (sites.data || [])).sort(bySort);
   } catch (e) { D.sites = []; }
+  try {
+    const lg = await sb.from('hub_changelog').select('*');
+    D.changelog = (lg.error ? [] : (lg.data || [])).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+  } catch (e) { D.changelog = []; }
   await loadManifests();
   const meta = await sb.from('hub_meta').select('*');
   if (meta.error) throw new Error(`hub_meta: ${meta.error.message}`);
@@ -310,6 +314,7 @@ function render() {
     else if (p[0] === 'password') html = viewChangePassword();
     else if (p[0] === 'apps' && p.length === 2) html = viewApp(p[1]);
     else if (p[0] === 'apps' && p[2] === 'releases') html = viewReleases(p[1]);
+    else if (p[0] === 'apps' && p[2] === 'log') html = viewAppLog(p[1]);
     else if (p[0] === 'apps' && p[2] === 'clients' && p.length === 3) html = viewAppClients(p[1]);
     else if (p[0] === 'apps' && p[2] === 'clients' && p.length === 4) html = viewClient(p[1], p[3]);
     else if (p[0] === 'apps' && p[2] === 'clients' && p.length === 5) html = viewClientSection(p[1], p[3], p[4]);
@@ -503,7 +508,45 @@ function viewHome() {
     ${card('#/media', '🎬', 'الميديا', 'القنوات والأرقام والفيديوهات')}
     ${card('#/projects', '📁', 'المشاريع', `${ar(D.projects.length)} مشروع`)}
     ${card('#/passwords', '🔑', 'كلمات السر', `${ar(D.secrets.length)} حساب`)}
-  </div>`;
+  </div>
+  ${logBlock(logFor(null), 'تعديلات عامة', 'أي تعديل بيمس كل المشاريع بيظهر هنا.')}`;
+}
+
+/* ============ سجل التعديلات ============ */
+const logFor = (appId) => (D.changelog || [])
+  .filter((r) => (r.app_id || null) === (appId || null))
+  .sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+
+function fmtLogDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(d);
+  const g = (t) => (p.find((x) => x.type === t) || { value: '' }).value;
+  return `${ar(parseInt(g('day'), 10))} ${MONTHS[parseInt(g('month'), 10) - 1]} ${ar(parseInt(g('year'), 10))}`;
+}
+
+function logBlock(rows, title, sub, limit) {
+  const list = (rows || []).slice(0, limit || 12);
+  return `<section class="logsec">
+    <h2 class="logh">${esc(title)}</h2>
+    ${sub ? `<p class="sub">${esc(sub)}</p>` : ''}
+    ${list.length ? `<div class="loglist">${list.map((r) => `
+      <div class="log-i"><div class="d">${esc(fmtLogDate(r.at))}</div><div class="b">${esc(r.body || '')}</div></div>`).join('')}</div>`
+      : '<div class="empty">مفيش تعديلات متسجلة لسه</div>'}
+  </section>`;
+}
+
+function viewAppLog(id) {
+  const p = programsById()[id];
+  if (!p) return `<div class="empty">البرنامج مش موجود</div>${backBtn('#/apps')}`;
+  const rows = logFor(id);
+  return `${backBtn(`#/apps/${encodeURIComponent(id)}`, p.name)}
+  <h1>🗒️ سجل التعديلات — ${esc(p.name)}</h1>
+  <p class="sub">${rows.length ? `${ar(rows.length)} تعديل — الأحدث فوق` : 'مفيش تعديلات متسجلة لسه'}</p>
+  ${rows.length ? `<div class="loglist">${rows.map((r) => `
+    <div class="log-i"><div class="d">${esc(fmtLogDate(r.at))}</div><div class="b">${esc(r.body || '')}</div></div>`).join('')}</div>`
+    : '<div class="empty">مفيش تعديلات متسجلة لسه</div>'}`;
 }
 
 function shortStamp() {
@@ -601,6 +644,7 @@ function viewApp(id) {
     ${folder(`#/apps/${encodeURIComponent(id)}/releases`, '⬇️', 'الإصدار واللينكات', 'ملفات البرنامج ولينكات التحميل')}
     ${folder(`#/apps/${encodeURIComponent(id)}/clients`, '🏢', 'مشاريع العملاء', clients.length ? `${ar(clients.length)} عميل` : 'مفيش عملاء لسه')}
     ${folder(`#/apps/${encodeURIComponent(id)}/releases#history`, '🗂️', 'سجل الإصدارات', 'آخر ٦ إصدارات والباقي في الأرشيف')}
+    ${folder(`#/apps/${encodeURIComponent(id)}/log`, '🗒️', 'سجل التعديلات', (() => { const n = logFor(id).length; return n ? `${ar(n)} تعديل — الأحدث فوق` : 'مفيش تعديلات متسجلة لسه'; })())}
   </div>`;
 }
 
