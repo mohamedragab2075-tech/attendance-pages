@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٨ ديسمبر، ٥:٥١ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٥ و٥١ دقيقة عصراً (٨ ديسمبر)';
+const BUILD_STAMP = '٨ ديسمبر، ٦:٠٣ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٦ و٣ دقيقة مساءً (٨ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.67';
+const HUB_VER = 'V.68';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -374,6 +374,8 @@ function bind() {
   if (devBox) { const pp = parse(); if (pp.length === 5) loadDevices(devBox, pp[1], pp[3]); }
   const accBox = document.getElementById('acc-box');
   if (accBox) { const pp = parse(); if (pp.length === 5) loadAccounts(accBox, pp[1], pp[3]); }
+  const admBox = document.getElementById('adm-box');
+  if (admBox) { const pp = parse(); if (pp.length === 5) loadAdmin(admBox, pp[1], pp[3]); }
   const subBox = document.getElementById('sub-box');
   if (subBox) { const pp = parse(); if (pp.length === 5) loadSubscription(subBox, pp[1], pp[3]); }
   if (document.getElementById('dev-count')) loadDeviceCount();
@@ -832,6 +834,7 @@ const CLIENT_SECTIONS = [
   ['sub', '📅', 'الاشتراك', 'التواريخ والحالة والأيام الباقية'],
   ['license', '📄', 'الترخيص والملاحظات', 'الصلاحية والملاحظات'],
   ['devices', '📲', 'الأجهزة والترخيص', 'حد الأجهزة واللي مفعّل'],
+  ['admin', '👤', 'حساب الأدمن', 'اليوزرنيم والباسورد اللي العميل بيدخل بيهم'],
 ];
 
 function viewClient(appId, cid) {
@@ -1202,6 +1205,58 @@ async function loadAccounts(box, appId, cid) {
       }
     };
   });
+}
+
+async function loadAdmin(box, appId, cid, flash) {
+  const c = clientsById()[cid];
+  if (!c) { box.innerHTML = '<div class="empty">العميل مش موجود</div>'; return; }
+  if (!c.control_key || !c.server_url) {
+    box.innerHTML = '<div class="empty">الفورم ده بيشتغل بعد ربط مفتاح التحكم من قسم «الأجهزة والترخيص».</div>';
+    return;
+  }
+  let admin = null; let loadErr = '';
+  try {
+    const data = await clientRpc(c, 'app_client_accounts_list', { p_token: c.control_key });
+    const rows = data && Array.isArray(data.rows) ? data.rows : (Array.isArray(data) ? data : []);
+    admin = rows.find((r) => r && (r.is_owner === true || String(r.role || '').toLowerCase() === 'admin')) || null;
+  } catch (e) { loadErr = String((e && e.message) || e); }
+  const cur = admin ? String(admin.username || '') : '';
+  box.innerHTML = `
+    ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
+    <div class="kv">${kvRow('اليوزرنيم الحالي', cur || (loadErr ? 'مقدرتش أقراه دلوقتي' : 'مفيش حساب أدمن مسجل'))}</div>
+    <p class="solo"><b>ده الحساب اللي العميل بيدخل بيه على برنامجه.</b> الحفظ هنا بيغيّر بيانات الدخول الحقيقية على سيرفر العميل، مش إعداد محلي على الصفحة.</p>
+    <label class="lbl" for="adm-user">اليوزرنيم</label>
+    <input id="adm-user" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${esc(cur || 'admin')}">
+    <p class="solo">حروف إنجليزي صغيرة وأرقام ونقطة أو شرطة أو underscore، ٣ حروف على الأقل، بدون مسافات وبدون حروف كبيرة.</p>
+    <label class="lbl" for="adm-pass">الباسورد الأولي</label>
+    <input id="adm-pass" type="password" dir="ltr" autocomplete="new-password" spellcheck="false" placeholder="••••••••">
+    <p class="solo">٨ حروف على الأقل. الباسورد مش بيتخزن على الصفحة ولا في أي ملف — بيروح لسيرفر العميل على طول، والعميل بيتطلب منه يغيّره أول دخول.</p>
+    <button class="btn" id="adm-go" type="button">حفظ على سيرفر العميل</button>
+    <div id="adm-msg"></div>`;
+  const msg = box.querySelector('#adm-msg');
+  const go = box.querySelector('#adm-go');
+  if (!go) return;
+  const say = (h) => { if (msg) msg.innerHTML = h; };
+  go.onclick = async () => {
+    const uEl = box.querySelector('#adm-user'); const pEl = box.querySelector('#adm-pass');
+    const u = String((uEl && uEl.value) || '').trim();
+    const pw = String((pEl && pEl.value) || '');
+    if (!/^[a-z0-9._-]{3,32}$/.test(u)) { say('<div class="err">اليوزرنيم لازم حروف إنجليزي صغيرة وأرقام ونقطة/شرطة/underscore، ٣ على الأقل، ومفيش مسافات ولا حروف كبيرة.</div>'); return; }
+    if (pw.length < 8) { say('<div class="err">الباسورد لازم ٨ حروف على الأقل.</div>'); return; }
+    go.disabled = true; go.textContent = 'بيحفظ…'; say('');
+    try {
+      const res = await clientRpc(c, 'app_client_admin_set', { p_app: c.app_key, p_key: c.control_key, p_username: u, p_password: pw });
+      const r = Array.isArray(res) ? (res[0] || {}) : (res || {});
+      if (r && r.ok === false) throw new Error(String(r.error || 'السيرفر رفض الحفظ'));
+      if (pEl) pEl.value = '';
+      await loadAdmin(box, appId, cid, `تم التحديث — اليوزرنيم ${String(r.username || u)}`);
+      return;
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      say(`<div class="err">الحفظ مامشيش: ${esc(/schema cache|function|404|does not exist/i.test(m) ? 'الدالة app_client_admin_set لسه مش موجودة على سيرفر العميل' : (/bad_key|auth/i.test(m) ? 'المفتاح مش مقبول على سيرفر العميل' : m))}</div>`);
+      go.disabled = false; go.textContent = 'حفظ على سيرفر العميل';
+    }
+  };
 }
 
 async function loadSubscription(box, appId, cid, flash) {
@@ -1612,6 +1667,10 @@ function viewClientSection(appId, cid, sec) {
 
   if (sec === 'devices') {
     return `${head}<div id="dev-box"><div class="empty">بيتحمّل…</div></div>`;
+  }
+
+  if (sec === 'admin') {
+    return `${head}<div id="adm-box"><div class="empty">بيتحمّل…</div></div>`;
   }
 
   if (sec === 'sub') {
