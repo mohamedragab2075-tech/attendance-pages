@@ -12,7 +12,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
 const BUILD_STAMP = '٨ ديسمبر، ٢:٤٢ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٤٢ دقيقة ظهراً (٨ ديسمبر)';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٦ دقيقة عصراً (٨ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.60';
+const HUB_VER = 'V.61';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -850,8 +850,12 @@ function viewClient(appId, cid) {
     if (!mh && !wh) return '';
     const v = cm.man ? manVersion(cm.man) : '';
     const vc = cm.man ? manCode(cm.man) : '';
+    const wv = String(c.web_ver || '').trim();
+    const sameWeb = !wv || !v || wv === v;
     const vline = v
-      ? `<p class="sub" style="margin:10px 0 0">الإصدار الحالي: <b>${esc(v)}</b>${vc ? ' · vc' + esc(vc) : ''} — الموبايل والكمبيوتر من نفس الإصدار</p>`
+      ? (sameWeb
+        ? `<p class="sub" style="margin:10px 0 0">الإصدار الحالي: <b>${esc(v)}</b>${vc ? ' · vc' + esc(vc) : ''} — الموبايل والكمبيوتر من نفس الإصدار</p>`
+        : `<p class="sub" style="margin:10px 0 0">الإصدار الحالي: الموبايل <b>${esc(v)}</b>${vc ? ' · vc' + esc(vc) : ''} — والكمبيوتر <b>${esc(wv)}</b> (لسه ما اتحدّثش)</p>`)
       : `<p class="sub" style="margin:10px 0 0;color:#8a5a00">مقدرتش أقرا ملف إصدار المشروع ده دلوقتي، فمش هعرض رقم قديم. اللينكين شغالين زي ما هما.</p>`;
     return vline;
   })()}
