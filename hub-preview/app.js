@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.73';
+const HUB_VER = 'V.74';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -506,10 +506,23 @@ function urlAuthError() {
 }
 
 /* ============ الرئيسية ============ */
+function digestBlocks() {
+  const mk = (obj, dot) => {
+    if (!obj || !Array.isArray(obj.items) || !obj.items.length) return '';
+    return `<section class="sect">
+      <h2>${esc(obj.title || '')}</h2>
+      ${obj.sub ? `<p class="sub">${esc(obj.sub)}</p>` : ''}
+      <div class="rows">${obj.items.map((t) => `<div class="row"><div class="row-h"><span class="dot ${dot}">•</span><span class="row-n">${esc(t)}</span></div></div>`).join('')}</div>
+    </section>`;
+  };
+  return mk(D.meta.digest, 't-info') + mk(D.meta.blocked, 't-wait');
+}
+
 function viewHome() {
   return `${statStrip()}
   <h1>الرئيسية</h1>
   <p class="sub">كل حاجة في مكان واحد: البرامج، العملاء، الميديا، والمشاريع.</p>
+  ${digestBlocks()}
   <div class="grid">
     ${card('#/sites', '🌐', 'المواقع', `${ar(D.sites.length)} موقع — افتح بسرعة`)}
     ${card('#/apps', '🧩', 'البرامج', `${ar(D.programs.length)} برامج — الإصدارات واللينكات`)}
