@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٩ ديسمبر، ٩:٣٤ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٩ و٣٤ دقيقة صباحاً (٩ ديسمبر)';
+const BUILD_STAMP = '٩ ديسمبر، ٩:٤٢ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٩ و٤٢ دقيقة صباحاً (٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.75';
+const HUB_VER = 'V.76';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -579,7 +579,7 @@ function statStrip() {
   return `<div class="stats">
     <div class="stat"><b>${ar(D.programs.length)}</b><span>برامج</span></div>
     <div class="stat"><b>${ar(D.clients.length)}</b><span>عملاء</span></div>
-    <div class="stat"><b id="dev-count">—</b><span>أجهزة مفعّلة</span></div>
+    <div class="stat"><b id="dev-count">…</b><span>أجهزة مفعّلة</span></div>
     <div class="stat"><b>${esc(shortStamp())}</b><span>آخر تحديث للصفحة</span></div>
   </div>`;
 }
@@ -589,20 +589,20 @@ async function loadDeviceCount() {
   if (!el) return;
   const linked = D.clients.filter((c) => c.control_key && c.anon_key && c.server_url);
   if (!linked.length) { el.textContent = '—'; return; }
-  let total = 0;
-  let ok = 0;
-  for (const c of linked) {
-    const appKey = c.app_key || 'fingerprint';
+  const res = await Promise.all(linked.map(async (c) => {
     const actApp = c.act_app || 'fingerprint';
     try {
       const data = await clientRpc(c, 'app_client_limit_get', { p_app: actApp, p_key: c.control_key });
       const root = Array.isArray(data) ? (data[0] || {}) : (data || {});
       const usedRaw = devField(root, ['used', 'used_count', 'active', 'count', 'devices_count']);
       const used = usedRaw != null ? parseInt(usedRaw, 10) : devList(data).filter((x) => x && typeof x === 'object' && !devRevoked(x)).length;
-      if (!isNaN(used)) { total += used; ok++; }
-    } catch (e) { /* client server unreachable */ }
-  }
-  el.textContent = ok ? ar(total) : '—';
+      return isNaN(used) ? null : used;
+    } catch (e) { return null; }
+  }));
+  const good = res.filter((x) => x != null);
+  const total = good.reduce((a, b) => a + b, 0);
+  if (!good.length) { el.textContent = '—'; return; }
+  el.textContent = ar(total) + (good.length < linked.length ? '+' : '');
 }
 
 function viewAllClients() {
