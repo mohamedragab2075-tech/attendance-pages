@@ -188,3 +188,5 @@ input[type=text]{width:100%;min-height:48px;padding:0 14px;border:1px solid var(
 .addacc h3{margin:0 0 10px;font-size:16px}
 .addacc input,.addacc select{margin-bottom:10px}
 .addacc select{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--hair);border-radius:12px;background:#fff;font:inherit;font-size:15px}
+
+.vermiss{color:#8a5a00}
