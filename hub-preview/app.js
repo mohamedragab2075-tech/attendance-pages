@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٩ ديسمبر، ١٢:٢٧ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٢٧ دقيقة صباحاً (٩ ديسمبر)';
+const BUILD_STAMP = '٩ ديسمبر، ٩:٣٤ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٩ و٣٤ دقيقة صباحاً (٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -216,7 +216,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.74';
+const HUB_VER = 'V.75';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
