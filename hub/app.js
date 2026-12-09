@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٩ ديسمبر، ٩:٤٢ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٩ و٤٢ دقيقة صباحاً (٩ ديسمبر)';
+const BUILD_STAMP = '٩ ديسمبر، ١١:٢١ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١١ و٢١ دقيقة مساءً (٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -1045,9 +1045,11 @@ async function loadAccounts(box, appId, cid) {
     box.innerHTML = '<div class="empty">الحسابات بتظهر بعد ربط مفتاح التحكم من قسم «الأجهزة والترخيص».</div>';
     return;
   }
+  // دوال الحسابات بتختلف من برنامج لبرنامج: العميل بيحدد البادئة على السيرفر (aida_hub_ مثلًا)
+  const AP = c.accounts_fn_prefix || 'app_client_';
   let rows = [];
   try {
-    const data = await clientRpc(c, 'app_client_accounts_list', { p_token: c.control_key });
+    const data = await clientRpc(c, `${AP}accounts_list`, { p_token: c.control_key });
     rows = data && Array.isArray(data.rows) ? data.rows : [];
   } catch (e) {
     const m = /auth|bad_key|token/i.test(e.message) ? 'المفتاح مش مقبول على سيرفر العميل — اربطه تاني من قسم «الأجهزة والترخيص».' : e.message;
@@ -1113,7 +1115,7 @@ async function loadAccounts(box, appId, cid) {
     if (pw.length < 6) { say2('<div class="err">كلمة السر ٦ حروف على الأقل</div>'); return; }
     addGo.disabled = true; addGo.textContent = 'بيضيف…'; say2('');
     try {
-      const r = await clientRpc(c, 'app_client_account_create', { p_app: appKeyAcc, p_key: c.control_key, p_username: u, p_name: nm, p_role: ro, p_password: pw });
+      const r = await clientRpc(c, `${AP}account_create`, { p_app: appKeyAcc, p_key: c.control_key, p_username: u, p_name: nm, p_role: ro, p_password: pw });
       const rr = Array.isArray(r) ? (r[0] || {}) : (r || {});
       if (rr.ok === false) {
         const map = { bad_key: 'المفتاح مش مقبول', bad_username: 'اليوزرنيم قصير', bad_password: 'كلمة السر قصيرة', exists: 'اليوزرنيم موجود بالفعل' };
@@ -1180,7 +1182,7 @@ async function loadAccounts(box, appId, cid) {
         try {
           const body = { p_app: appKeyAcc, p_key: c.control_key, p_username: un, p_name: nm, p_role: ro, p_status: sv };
           if (pw) body.p_password = pw;
-          const res = await clientRpc(c, 'app_client_account_save', body);
+          const res = await clientRpc(c, `${AP}account_save`, body);
           const root2 = Array.isArray(res) ? (res[0] || {}) : (res || {});
           if (root2 && root2.ok === false) throw new Error(root2.error || 'save');
           await loadAccounts(box, appId, cid);
@@ -1204,7 +1206,7 @@ async function loadAccounts(box, appId, cid) {
       }
       b.disabled = true; b.textContent = 'بيمسح…';
       try {
-        const res = await clientRpc(c, 'app_client_account_delete', { p_app: appKeyAcc, p_key: c.control_key, p_username: un });
+        const res = await clientRpc(c, `${AP}account_delete`, { p_app: appKeyAcc, p_key: c.control_key, p_username: un });
         const root2 = Array.isArray(res) ? (res[0] || {}) : (res || {});
         if (root2 && root2.ok === false) {
           const er = String(root2.error || '');
@@ -1229,7 +1231,7 @@ async function loadAdmin(box, appId, cid, flash) {
   }
   let admin = null; let loadErr = '';
   try {
-    const data = await clientRpc(c, 'app_client_accounts_list', { p_token: c.control_key });
+    const data = await clientRpc(c, `${AP}accounts_list`, { p_token: c.control_key });
     const rows = data && Array.isArray(data.rows) ? data.rows : (Array.isArray(data) ? data : []);
     admin = rows.find((r) => r && (r.is_owner === true || String(r.role || '').toLowerCase() === 'admin')) || null;
   } catch (e) { loadErr = String((e && e.message) || e); }
@@ -1254,11 +1256,12 @@ async function loadAdmin(box, appId, cid, flash) {
     const uEl = box.querySelector('#adm-user'); const pEl = box.querySelector('#adm-pass');
     const u = String((uEl && uEl.value) || '').trim();
     const pw = String((pEl && pEl.value) || '');
+    const AP = c.accounts_fn_prefix || 'app_client_';
     if (!/^[a-z0-9._-]{3,32}$/.test(u)) { say('<div class="err">اليوزرنيم لازم حروف إنجليزي صغيرة وأرقام ونقطة/شرطة/underscore، ٣ على الأقل، ومفيش مسافات ولا حروف كبيرة.</div>'); return; }
     if (pw.length < 8) { say('<div class="err">الباسورد لازم ٨ حروف على الأقل.</div>'); return; }
     go.disabled = true; go.textContent = 'بيحفظ…'; say('');
     try {
-      const res = await clientRpc(c, 'app_client_admin_set', { p_app: c.app_key, p_key: c.control_key, p_username: u, p_password: pw });
+      const res = await clientRpc(c, `${AP}admin_set`, { p_app: c.app_key, p_key: c.control_key, p_username: u, p_password: pw });
       const r = Array.isArray(res) ? (res[0] || {}) : (res || {});
       if (r && r.ok === false) throw new Error(String(r.error || 'السيرفر رفض الحفظ'));
       if (pEl) pEl.value = '';
@@ -1436,6 +1439,8 @@ async function loadDevices(box, appId, cid, flash) {
   const usedRaw = devField(root, ['used', 'used_count', 'active', 'count', 'devices_count']);
   const used = usedRaw != null ? parseInt(usedRaw, 10) : devices.filter((x) => !devRevoked(x)).length;
   const ownDev = getOwnDev(cid);
+  // عايدة: التطبيق لسه مش بيسجّل أجهزة على السيرفر — لازم الكلام يبان صريح ومفيش رقم مضلل
+  const noDevReg = String(c.app_key || '').toLowerCase() === 'aida';
   const rows = devices.length ? devices.map((x) => {
     const code = String(devField(x, ['device', 'device_code', 'code', 'id']) || '—');
     const rev = devRevoked(x);
@@ -1459,10 +1464,11 @@ async function loadDevices(box, appId, cid, flash) {
     ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
     <div class="kv">
       ${kvRow('حالة الربط', 'مربوط')}
-      ${kvRow('الأجهزة المفعّلة', (limit == null || limit <= 0) ? String(used) : `${used} من ${limit}`)}
-      ${kvRow('المتاح من الحد', (limit == null || limit <= 0) ? 'مش محدد' : String(Math.max(0, limit - used)))}
+      ${kvRow('الأجهزة المفعّلة', noDevReg ? 'لسه مفيش أجهزة مسجّلة' : ((limit == null || limit <= 0) ? String(used) : `${used} من ${limit}`))}
+      ${kvRow('المتاح من الحد', noDevReg ? ((limit == null || limit <= 0) ? 'مش محدد' : `الحد ${limit} — لسه مفيش استهلاك`) : ((limit == null || limit <= 0) ? 'مش محدد' : String(Math.max(0, limit - used))))}
       ${kvRow('التطبيق', c.app_label || 'حضور وغياب')}
     </div>
+    ${noDevReg ? '<p class="solo" style="background:#fff8e6;border:1px solid #efd9a3;border-radius:12px;padding:10px 12px">التطبيق لسه مش بيسجّل أجهزة على السيرفر، فمفيش أجهزة بتظهر هنا. تسجيل الأجهزة هييجي مع بناء التطبيق الجاي، وساعتها الأجهزة هتظهر في القسم ده لوحدها.</p>' : ''}
     <h2>الأجهزة والتفعيل</h2>
     <p class="solo">كل جهاز بيفتح البرنامج أول مرة بيطلب كود تفعيل. من هنا تصدر الكود وتشوف الأجهزة المسجلة وتلغي جهاز من بعيد.</p>
     <label class="lbl" for="dev-code">كود الجهاز (زي ما هو في شاشة التفعيل)</label>
