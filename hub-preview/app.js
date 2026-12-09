@@ -11,8 +11,8 @@ const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٩ ديسمبر، ١١:١٣ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١١ و١٣ دقيقة مساءً (٩ ديسمبر)';
+const BUILD_STAMP = '٩ ديسمبر، ١١:٢١ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١١ و٢١ دقيقة مساءً (٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
