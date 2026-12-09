@@ -9,10 +9,13 @@ const sb = createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, au
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// أرقام الإصدارات بتتعرض إنجليزي دائمًا: الأرقام العربية في الخط ده بتتلخبط (١ بتتقري ٩)
+const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩]+)+/g,
+  (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٩ ديسمبر، ١١:٢١ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١١ و٢١ دقيقة مساءً (٩ ديسمبر)';
+const BUILD_STAMP = '٩ ديسمبر، ١١:٢٥ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١١ و٢٥ دقيقة مساءً (٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -644,7 +647,7 @@ function viewApps() {
   <div class="folders">
     ${D.programs.map((p) => {
       const fs = files[p.id] || [];
-      const vers = [...new Set(fs.map((f) => f.ver).filter(Boolean))];
+      const vers = [...new Set(fs.map((f) => latVer(f.ver)).filter(Boolean))];
       const sub = vers.length ? `الإصدار ${vers.join(' · ')}` : 'مفيش ملفات مسجلة';
       return `<a class="folder" href="#/apps/${encodeURIComponent(p.id)}">
         <span class="ic">${esc(p.icon || '🧩')}</span>
@@ -765,7 +768,7 @@ function manHref(m, fallback) {
 function fileRow(f) {
   const m = manFor(f.href, f.platform);
   const href = manHref(m, f.href);
-  const ver = manVersion(m) || f.ver || '';
+  const ver = latVer(manVersion(m) || f.ver || '');
   const code = manCode(m);
   const isApk = /\.apk(\?|$)/i.test(href);
   const isDl = isApk || /[?&]download=/i.test(href);
@@ -794,7 +797,7 @@ const cmpVer = (a, b) => {
 
 function historyRow(h) {
   const tone = h.value ? toneOf(h.value) : 'info';
-  const head = `<span class="dot t-${tone}">${DOT[tone]}</span><span class="row-n">${esc(h.label || h.ver || '')}</span>${h.value ? pill(toneOf(h.value), h.value) : ''}`;
+  const head = `<span class="dot t-${tone}">${DOT[tone]}</span><span class="row-n">${esc(latVer(h.label || h.ver || ''))}</span>${h.value ? pill(toneOf(h.value), h.value) : ''}`;
   return h.detail
     ? `<details class="row"><summary class="row-h">${head}<span class="chev">⌄</span></summary><p>${esc(h.detail)}</p></details>`
     : `<div class="row"><div class="row-h">${head}</div></div>`;
@@ -864,9 +867,9 @@ function viewClient(appId, cid) {
     const mh = fullLink(c.android_href) || manHref(cm.man, c.android_href);
     const wh = fullLink(c.web_href) || String(c.web_href || '');
     if (!mh && !wh) return '';
-    const v = cm.man ? manVersion(cm.man) : '';
+    const v = cm.man ? latVer(manVersion(cm.man)) : '';
     const vc = cm.man ? manCode(cm.man) : '';
-    const wv = String(c.web_ver || '').trim();
+    const wv = latVer(String(c.web_ver || '').trim());
     const sameWeb = !wv || !v || wv === v;
     const vline = v
       ? (sameWeb
@@ -1688,9 +1691,9 @@ function viewClientSection(appId, cid, sec) {
     const links = [];
     const am = manFor(c.android_href, 'نسخة العميل', cid);
     const aHref = fullLink(c.android_href) || manHref(am, c.android_href);
-    const aVer = manVersion(am) || c.android_ver || '';
+    const aVer = latVer(manVersion(am) || c.android_ver || '');
     if (c.android_href) links.push(`<a class="dl" href="${esc(aHref)}"${/[?&]download=/i.test(aHref) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">⬇️</span><span class="dl-tx"><b>${esc(c.android_label || 'نسخة العميل — أندرويد')}${aVer ? ' — الإصدار ' + esc(aVer) : ''}</b><small>${esc(manCode(am) ? 'vc' + manCode(am) : '')}</small></span><span class="chev">›</span></a>`);
-    if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(c.web_ver || '')}</small></span><span class="chev">›</span></a>`);
+    if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(latVer(c.web_ver || ''))}</small></span><span class="chev">›</span></a>`);
     return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}`;
   }
 
