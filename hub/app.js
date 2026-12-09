@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٢:٠٥ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٥ دقيقة صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ١:٥٣ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١ و٥٣ دقيقة صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -219,7 +219,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.81';
+const HUB_VER = 'V.82';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -768,7 +768,9 @@ function fmtVerDate(d) {
 function projVer(p) {
   if (!p || !p.app_id) return null;
   const rows = (D.files || []).filter((f) => f.program_id === p.app_id);
-  const and = rows.find((f) => /أندرويد/.test(String(f.platform || '')));
+  const ands = rows.filter((f) => /أندرويد/.test(String(f.platform || '')));
+  // ممكن يكون فيه أكتر من صف أندرويد (لينك مباشر ولينك قصير)، فبنختار اللي ليه مانيفست فعلي
+  const and = ands.find((f) => MAN.byFile[f.id]) || ands.find((f) => fileManUrl(f.href)) || ands[0] || null;
   const win = rows.find((f) => /ويندوز/.test(String(f.platform || '')));
   if (!and && !win) return null;
   return { and: and || null, win: win || null, man: and ? (MAN.byFile[and.id] || null) : null, winVer: win ? latVer(String(win.ver || '').trim()) : '' };
