@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٣:٤٧ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٧ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٣:٤٩ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٩ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.94';
+const HUB_VER = 'V.95';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1867,7 +1867,7 @@ function viewClientSection(appId, cid, sec) {
     const mail = String(c.email || '').trim();
     const rows = [];
     const aShort = normShort(c.android_short) || shortFor(mh) || mh;
-    const wShort = shortFor(wh) || wh;
+    const wShort = normShort(c.web_short) || shortFor(wh) || wh;
     rows.push(linkRow('لينك الموبايل — ابعته للعميل', 'تسطيب التطبيق على الموبايل', aShort, aShort));
     rows.push(linkRow('لينك الكمبيوتر — افتح من أي جهاز', 'نسخة تفتح من المتصفح على أي جهاز', wShort, wShort));
     if (manUrl) rows.push(`<div class="kv-i" style="opacity:.55;padding:8px 14px"><span style="font-size:11px">ملف الإصدار — الصفحة بتقرا منه، مش بيتبعت لحد</span><b style="font-size:10.5px;font-weight:400;word-break:break-all;direction:ltr;text-align:start">${esc(manUrl)}</b></div>`);
