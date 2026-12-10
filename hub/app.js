@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٢:٢٣ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٢٣ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٢:٣٣ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٣٣ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.87';
+const HUB_VER = 'V.88';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1847,7 +1847,7 @@ function viewClientSection(appId, cid, sec) {
     rows.push(linkRow('إيميل الجيميل', 'إيميل المشروع', mail ? 'mailto:' + mail : '', mail));
     // سيرفر عايدة مستني تحديد السيرفر الصح، فمش بنحط لينك تحتها دلوقتي
     rows.push(linkRow('السيرفر', 'سيرفر البيانات اللي البرنامج بيشتغل عليه', c.id === 'aida' ? '' : fullLink(c.server_url)));
-    rows.push(linkRow('مجلد الدرايف', 'ملفات المشروع', fullLink(c.drive_url)));
+    rows.push(linkRow('مجلد الدرايف', 'نسخة احتياطية للمشروع على الدرايف', fullLink(c.drive_url)));
     if (supRef) rows.push(linkRow('لوحة سوبابيز', 'لوحة تحكم سيرفر المشروع — بتفتح بحسابك', 'https://supabase.com/dashboard/project/' + supRef));
     return `${head}<div class="kv">${rows.join('')}</div>`;
   }
