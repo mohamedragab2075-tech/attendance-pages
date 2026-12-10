@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ١:٥٣ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١ و٥٣ دقيقة صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٢:٠٩ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٩ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -25,8 +25,9 @@ function stampNow() {
 const PALM = { url: 'https://hncgurjzsdaeobtdhoqg.supabase.co', anon: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhuY2d1cmp6c2RhZW9idGRob3FnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2Nzk2NDYsImV4cCI6MjExMTI1NTY0Nn0.U47vQ3SZn-na6QSmKmbKxfIY-PDXCdTu5oxwv53zZFM' };
 const SRVS = {};
 const BKS = {};
-const SRV_TXT = { ok: 'شغال', warning: 'فيه تنبيه', error: 'واقف', unknown: 'مش معروف', fail: 'مش قادر أجيب الحالة', loading: 'بيفحص…' };
-const SRV_TONE = { ok: 'ok', warning: 'warn', error: 'err', unknown: 'unk', fail: 'unk', loading: 'unk' };
+const SRV_TXT = { ok: 'شغال', warning: 'فيه تنبيه', error: 'واقف', unknown: 'مش معروف', stale: 'مش متأكد', fail: 'مش قادر أجيب الحالة', loading: 'بيفحص…' };
+const SRV_TONE = { ok: 'ok', warning: 'warn', error: 'err', unknown: 'unk', stale: 'warn', fail: 'unk', loading: 'unk' };
+const SRV_STALE_MIN = 30;
 const APP_NAME = { docs: 'المستندات', attendance: 'الحضور', palmcity: 'بالم سيتي', palm: 'بالم سيتي', hvac: 'التكييف', cable: 'الكابلات', panel: 'البانل', battery: 'البطاريات', bundle: 'الباكدج', aida: 'عايدة', storekeeper: 'أمين المخزن', viewer: 'المشاهد', fingerprint: 'الحضور' };
 
 function cairoParts(d, opts) {
@@ -83,8 +84,17 @@ function srvLabel(c) {
   return c.id === 'palm-city' ? 'سيرفر ' + String(c.name || '') : String(c.name || '');
 }
 
-function srvRow(c) {
+function srvState(c) {
   const st = SRVS[c.id] || { state: 'loading' };
+  if (st.state === 'ok' || st.state === 'warning') {
+    const t = st.checked ? new Date(st.checked).getTime() : 0;
+    if (!t || isNaN(t) || (Date.now() - t) > SRV_STALE_MIN * 60000) return { state: 'stale', checked: st.checked, backup: st.backup };
+  }
+  return st;
+}
+
+function srvRow(c) {
+  const st = srvState(c);
   const tone = SRV_TONE[st.state] || 'unk';
   const meta = [];
   if (st.checked) meta.push('آخر فحص ' + arClock(st.checked));
@@ -92,19 +102,47 @@ function srvRow(c) {
   return `<div class="srvbar ${tone}"><span class="srvdot"></span><b>${esc(srvLabel(c))}</b><span class="srvst">${esc(SRV_TXT[st.state] || SRV_TXT.unknown)}</span>${meta.length ? `<span class="srvmeta">${esc(meta.join(' · '))}</span>` : ''}</div>`;
 }
 
-function srvBars() {
+function srvList() {
   const list = (D.clients || []).filter((c) => c.server_url);
   if (!list.length) return '';
-  return `<div class="srvbars" id="srvbars">${list.map(srvRow).join('')}</div>`;
+  return `<div class="srvlist" id="srvbars">${list.map(srvRow).join('')}</div>`;
+}
+
+function foldRow(href, icon, title, sub, extra) {
+  return `<a class="folder foldrow${extra ? ' ' + extra : ''}" href="${href}"><span class="ic">${icon}</span><span class="folder-tx"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="chev">›</span></a>`;
+}
+
+function srvStrip() {
+  const list = (D.clients || []).filter((c) => c.server_url);
+  if (!list.length) return '';
+  const rows = list.map((c) => ({ c, st: srvState(c) }));
+  const pick = (a) => rows.filter((r) => a.indexOf(r.st.state) !== -1).map((r) => srvLabel(r.c));
+  const bad = pick(['error', 'fail']);
+  const warn = pick(['warning', 'stale']);
+  const unk = pick(['unknown', 'loading']);
+  let tone = 'tone-ok', txt = 'كلهم شغالين';
+  if (bad.length) { tone = 'tone-err'; txt = 'واقف: ' + bad.join('، '); }
+  else if (warn.length) { tone = 'tone-warn'; txt = 'محتاج نظرة: ' + warn.join('، '); }
+  else if (unk.length) { tone = 'tone-unk'; txt = 'مش معروف: ' + unk.join('، '); }
+  const row = foldRow('#/servers', '🖥️', 'السيرفرات', `${ar(list.length)} سيرفر — ${txt}`, tone);
+  return row.replace('class="folder foldrow', 'id="srvstrip" class="folder foldrow');
 }
 
 function paintServer() {
   const el = document.getElementById('srvbars');
-  if (!el) return;
-  const box = document.createElement('div');
-  box.innerHTML = srvBars();
-  const next = box.firstElementChild;
-  if (next) el.replaceWith(next);
+  if (el) {
+    const box = document.createElement('div');
+    box.innerHTML = srvList();
+    const next = box.firstElementChild;
+    if (next) el.replaceWith(next);
+  }
+  const st = document.getElementById('srvstrip');
+  if (st) {
+    const box2 = document.createElement('div');
+    box2.innerHTML = srvStrip();
+    const next2 = box2.firstElementChild;
+    if (next2) st.replaceWith(next2);
+  }
 }
 
 function srvBase(c) {
@@ -219,7 +257,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.82';
+const HUB_VER = 'V.83';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -277,7 +315,7 @@ function header() {
 }
 
 function shell(inner) {
-  return `${header()}${srvBars()}<main class="wrap">${inner}<p class="stamp">${esc(stampNow())}</p>${footer()}</main>`;
+  return `${header()}<main class="wrap">${inner}<p class="stamp">${esc(stampNow())}</p>${footer()}</main>`;
 }
 
 function footer() {
@@ -328,6 +366,9 @@ function render() {
     else if (p[0] === 'apps' && p[2] === 'clients' && p.length === 3) html = viewAppClients(p[1]);
     else if (p[0] === 'apps' && p[2] === 'clients' && p.length === 4) html = viewClient(p[1], p[3]);
     else if (p[0] === 'apps' && p[2] === 'clients' && p.length === 5) html = viewClientSection(p[1], p[3], p[4]);
+    else if (p[0] === 'servers') html = viewServers();
+    else if (p[0] === 'list' && p.length === 2) html = viewList(p[1]);
+    else if (p[0] === 'log') html = viewLog();
     else if (p[0] === 'sites') html = viewSites();
     else if (p[0] === 'media') html = viewMedia();
     else if (p[0] === 'projects' && p.length === 1) html = viewProjects();
@@ -353,6 +394,8 @@ function bind() {
   const cp = document.getElementById('chpw');
   if (cp) cp.onclick = () => go('#/password');
   bindChangePassword();
+  const srf = document.getElementById('srvrefresh');
+  if (srf) srf.onclick = async () => { srf.disabled = true; srf.textContent = 'بيفحص…'; try { await loadServer(); } catch (e) {} srf.disabled = false; srf.textContent = 'أعد الفحص'; };
   document.querySelectorAll('[data-copy]').forEach((b) => {
     b.onclick = async () => {
       const v = b.getAttribute('data-copy') || '';
@@ -510,23 +553,46 @@ function urlAuthError() {
 }
 
 /* ============ الرئيسية ============ */
-function digestBlocks() {
-  const mk = (obj, dot) => {
-    if (!obj || !Array.isArray(obj.items) || !obj.items.length) return '';
-    return `<section class="sect">
-      <h2>${esc(obj.title || '')}</h2>
-      ${obj.sub ? `<p class="sub">${esc(obj.sub)}</p>` : ''}
-      <div class="rows">${obj.items.map((t) => `<div class="row"><div class="row-h"><span class="dot ${dot}">•</span><span class="row-n">${esc(t)}</span></div></div>`).join('')}</div>
-    </section>`;
-  };
-  return mk(D.meta.digest, 't-info') + mk(D.meta.blocked, 't-wait');
+function digestRows() {
+  const blocks = [['digest', D.meta.digest, '📌'], ['blocked', D.meta.blocked, '⏳']]
+    .filter(([k, o]) => o && Array.isArray(o.items) && o.items.length);
+  return blocks.map(([k, o, ic]) => foldRow(`#/list/${k}`, ic, o.title || 'مستني قرارك', `${ar(o.items.length)} ${o.items.length === 1 ? 'بند' : 'بنود'} — افتح تشوفهم`)).join('');
+}
+
+function viewList(k) {
+  const o = k === 'blocked' ? D.meta.blocked : D.meta.digest;
+  if (!o || !Array.isArray(o.items) || !o.items.length) return `<div class="empty">مفيش حاجة هنا</div>${backBtn('#/', 'الرئيسية')}`;
+  const dot = k === 'blocked' ? 't-wait' : 't-info';
+  return `${backBtn('#/', 'الرئيسية')}
+  <h1>${esc(o.title || '')}</h1>
+  ${o.sub ? `<p class="sub">${esc(o.sub)}</p>` : ''}
+  <div class="rows">${o.items.map((t) => `<div class="row"><div class="row-h"><span class="dot ${dot}">•</span><span class="row-n">${esc(t)}</span></div></div>`).join('')}</div>`;
+}
+
+function viewLog() {
+  const rows = logFor(null);
+  return `${backBtn('#/', 'الرئيسية')}
+  <h1>🗒️ آخر التعديلات</h1>
+  <p class="sub">${rows.length ? `${ar(rows.length)} تعديل — الأحدث فوق` : 'مفيش تعديلات متسجلة لسه'}</p>
+  ${rows.length ? `<div class="loglist">${rows.map((r) => `<div class="log-i"><div class="d">${esc(fmtLogDate(r.at))}</div><div class="b">${esc(r.body || '')}</div></div>`).join('')}</div>` : ''}`;
+}
+
+function viewServers() {
+  const list = (D.clients || []).filter((c) => c.server_url);
+  return `${backBtn('#/', 'الرئيسية')}
+  <h1>🖥️ السيرفرات</h1>
+  <p class="sub">${list.length ? `${ar(list.length)} سيرفر — حالة كل واحد وآخر فحص` : 'مفيش سيرفرات متسجلة'}</p>
+  ${srvList()}
+  <p class="srvnote">لو آخر فحص بقاله أكتر من ٣٠ دقيقة، الحالة بتظهر «مش متأكد» بدل «شغال»، عشان لو الفحص نفسه وقف ما نطمنّكش على الفاضي.</p>
+  <button class="btn btn-sm" id="srvrefresh">أعد الفحص</button>`;
 }
 
 function viewHome() {
   return `${statStrip()}
   <h1>الرئيسية</h1>
   <p class="sub">كل حاجة في مكان واحد: البرامج، العملاء، الميديا، والمشاريع.</p>
-  ${digestBlocks()}
+  ${srvStrip()}
+  ${digestRows()}
   <div class="grid">
     ${card('#/sites', '🌐', 'المواقع', `${ar(D.sites.length)} موقع — افتح بسرعة`)}
     ${card('#/apps', '🧩', 'البرامج', `${ar(D.programs.length)} برامج — الإصدارات واللينكات`)}
@@ -535,7 +601,7 @@ function viewHome() {
     ${card('#/projects', '📁', 'المشاريع', `${ar(D.projects.length)} مشروع`)}
     ${card('#/passwords', '🔑', 'كلمات السر', `${ar(D.secrets.length)} حساب`)}
   </div>
-  ${logBlock(logFor(null), 'تعديلات عامة', 'أي تعديل بيمس كل المشاريع بيظهر هنا.')}`;
+  ${foldRow('#/log', '🗒️', 'آخر التعديلات', `${ar(logFor(null).length)} تعديل — الأحدث فوق`)}`;
 }
 
 /* ============ سجل التعديلات ============ */
