@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٤:١٩ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و١٩ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٤:٢٣ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٢٣ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -675,13 +675,13 @@ function editBar() {
   if (!session) return '';
   const gone = peAll().filter((r) => r.removed).length;
   if (!EDIT.on) {
-    return `<div style="margin:10px 0 2px"><button class="btn btn-sm" id="edit-on" type="button">✏️ تعديل الصفحة</button></div>`;
+    return `<div style="margin:10px 0 2px"><button class="btn btn-sm" id="edit-on" type="button" style="width:auto;padding:8px 18px">✏️ تعديل الصفحة</button></div>`;
   }
   return `<div style="border:1px dashed #d9d3c6;border-radius:12px;padding:10px 12px;margin:10px 0 6px;background:#fffdf7">
     <b>وضع التعديل شغال.</b> كل عنصر جنبه إخفاء / شيل / ↑↓. «شيل» بيشيله من الصفحة بس، والأصل مش بيتمسح.
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-      <button class="btn btn-sm" id="edit-off" type="button">خلصت</button>
-      <a class="btn btn-sm" href="#/page-edit" style="text-decoration:none">اللي شلته (${ar(gone)})</a>
+      <button class="btn btn-sm" id="edit-off" type="button" style="width:auto;padding:8px 18px">خلصت</button>
+      <a class="btn btn-sm" href="#/page-edit" style="width:auto;padding:8px 18px;text-decoration:none;display:inline-block">اللي شلته (${ar(gone)})</a>
     </div></div>`;
 }
 function viewPageEdit() {
