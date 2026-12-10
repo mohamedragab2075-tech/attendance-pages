@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٣:٠٠ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٣:٤٢ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٢ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.91';
+const HUB_VER = 'V.92';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -994,34 +994,41 @@ const CLIENT_SECTIONS = [
   ['admin', '👤', 'حساب الأدمن', 'اليوزرنيم والباسورد اللي العميل بيدخل بيهم'],
 ];
 
+// رقم نسخة الكمبيوتر/المتصفح بيتقرا من صف الملفات نفسه (hub_program_files) — مش من عمود مكتوب باليد
+function deskVer(p) {
+  const rows = (D.files || []).filter((f) => f.program_id === (p && p.app_id));
+  const d = rows.find((f) => /متصفح/.test(String(f.platform || '')))
+    || rows.find((f) => /ويندوز/.test(String(f.platform || '')))
+    || rows.find((f) => /ويب/.test(String(f.platform || '')));
+  return d ? latVer(String(d.ver || '').trim()) : '';
+}
+
+function projVerShort(p) {
+  const v = projVer(p);
+  if (!v) return '';
+  const and = v.man ? latVer(manVersion(v.man)) : '';
+  if (and && v.winVer && and !== v.winVer) return `الإصدار ${and} — الويندوز ${v.winVer}`;
+  const one = and || v.winVer;
+  return one ? `الإصدار ${one}` : '';
+}
+
 function viewClient(appId, cid) {
   const p = programsById()[appId];
   const c = clientsById()[cid];
   if (!p || !c) return `<div class="empty">العميل مش موجود</div>${backBtn('#/apps')}`;
   const fromAll = LAST_PATH === '#/clients';
+  const cm = MAN.byClient[c.id] || {};
+  const v = cm.man ? latVer(manVersion(cm.man)) : '';
+  const vc = cm.man ? manCode(cm.man) : '';
+  const dv = deskVer(p);
+  const vt = v ? `الموبايل ${esc(v)}${vc ? ' · vc' + esc(vc) : ''}${dv ? ` — الكمبيوتر ${esc(dv)}` : ''}` : (dv ? `الكمبيوتر ${esc(dv)}` : 'مش قادر أقرا ملف الإصدار دلوقتي');
   return `${backBtn(fromAll ? '#/clients' : `#/apps/${encodeURIComponent(appId)}/clients`, fromAll ? 'العملاء والسيرفرات' : 'مشاريع العملاء')}
   <h1>${esc(c.icon || '🏢')} ${esc(c.name)}</h1>
-  <p class="sub">${esc(p.name)}${cleanNotes(c.notes) ? ' — ' + esc(cleanNotes(c.notes)) : ''}</p>
-  ${(() => {
-    const cm = MAN.byClient[c.id] || {};
-    // اللينك الكامل اللي في الداتابيز يظهر زي ما هو، والمانيفست بديل بس لو القيمة ناقصة
-    const mh = fullLink(c.android_href) || manHref(cm.man, c.android_href);
-    const wh = fullLink(c.web_href) || String(c.web_href || '');
-    if (!mh && !wh) return '';
-    const v = cm.man ? latVer(manVersion(cm.man)) : '';
-    const vc = cm.man ? manCode(cm.man) : '';
-    const wv = latVer(String(c.web_ver || '').trim());
-    const sameWeb = !wv || !v || wv === v;
-    const vline = v
-      ? (sameWeb
-        ? `<p class="sub" style="margin:10px 0 0">الإصدار الحالي: <b>${esc(v)}</b>${vc ? ' · vc' + esc(vc) : ''} — الموبايل والكمبيوتر من نفس الإصدار</p>`
-        : `<p class="sub" style="margin:10px 0 0">الإصدار الحالي: الموبايل <b>${esc(v)}</b>${vc ? ' · vc' + esc(vc) : ''} — والكمبيوتر <b>${esc(wv)}</b> (لسه ما اتحدّثش)</p>`)
-      : `<p class="sub" style="margin:10px 0 0;color:#8a5a00">مقدرتش أقرا ملف إصدار المشروع ده دلوقتي، فمش هعرض رقم قديم. اللينكين شغالين زي ما هما.</p>`;
-    return vline;
-  })()}
+  <p class="sub">${esc(p.name)}</p>
   <div class="folders">
     ${CLIENT_SECTIONS.map(([k, ic, t, s]) => folder(`#/apps/${encodeURIComponent(appId)}/clients/${encodeURIComponent(cid)}/${k}`, ic, t, s)).join('')}
-  </div>`;
+  </div>
+  <div class="folder foldrow" style="margin-top:10px"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${vt}</small></span></div>`;
 }
 
 function fullLink(v) {
@@ -1861,7 +1868,7 @@ function viewClientSection(appId, cid, sec) {
     const aHref = fullLink(c.android_href) || manHref(am, c.android_href);
     const aVer = latVer(manVersion(am) || c.android_ver || '');
     if (c.android_href) links.push(`<a class="dl" href="${esc(aHref)}"${/[?&]download=/i.test(aHref) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">⬇️</span><span class="dl-tx"><b>${esc(c.android_label || 'نسخة العميل — أندرويد')}${aVer ? ' — الإصدار ' + esc(aVer) : ''}</b><small>${esc(manCode(am) ? 'vc' + manCode(am) : '')}</small></span><span class="chev">›</span></a>`);
-    if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(latVer(c.web_ver || ''))}</small></span><span class="chev">›</span></a>`);
+    if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(deskVer(p))}</small></span><span class="chev">›</span></a>`);
     return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}`;
   }
 
@@ -1941,7 +1948,7 @@ function viewProjects() {
   <div class="grid">
     ${D.projects.map((p) => `<a class="card" href="#/projects/${encodeURIComponent(p.id)}">
       <span class="ic">${esc(p.icon || '📁')}</span>
-      <span class="card-tx"><b>${esc(p.short || p.name)}</b>${projVerLine(p) ? `<small>${projVerLine(p)}</small>` : ''}<small>${esc(p.summary || '')}</small></span>
+      <span class="card-tx"><b>${esc(p.short || p.name)}</b>${projVerShort(p) ? `<small>${projVerShort(p)}</small>` : ''}<small>${esc(p.summary || '')}</small></span>
       <span class="chev">›</span></a>`).join('')}
   </div>`;
 }
