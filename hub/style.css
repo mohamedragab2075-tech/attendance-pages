@@ -191,7 +191,15 @@ input[type=text]{width:100%;min-height:48px;padding:0 14px;border:1px solid var(
 
 .vermiss{color:#8a5a00}
 
-/* V.83/V.84: فولدات الرئيسية */
+/* V.83+: فولدات */
+details.pblock{margin:10px 0}
+details.pblock>summary{list-style:none;cursor:pointer}
+details.pblock>summary::-webkit-details-marker{display:none}
+details.pblock>summary .chev{transition:transform .15s}
+details.pblock[open]>summary .chev{transform:rotate(90deg)}
+.pbody{padding:4px 2px 0}
+details.pblock[open]>summary.foldrow{border-bottom-left-radius:0;border-bottom-right-radius:0}
+
 .foldrow{margin:10px 0}
 .foldrow.tone-warn{border-color:#e6c489;background:var(--wait-bg)}
 .foldrow.tone-err{border-color:#e6b3ad;background:var(--bad-bg)}

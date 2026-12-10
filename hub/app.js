@@ -1979,6 +1979,21 @@ function renderBlock(b) {
   return '';
 }
 
+// كل بلوك في المشروع بيبقى فولد مقفول: العنوان والعدد على الصف، والمحتوى جواه
+function projBlock(b) {
+  if (!b || !b.kind) return '';
+  const meta = {
+    rows: ['📋', (b.items || []).length, 'بند'],
+    links: ['🔗', (b.links || []).length, 'لينك'],
+    texts: ['📝', (b.texts || []).length, 'نص'],
+    clients: ['🏢', (b.items || []).length, 'عميل'],
+    videos: ['🎬', (b.videos || []).length, 'فيديو'],
+  }[b.kind];
+  if (!meta || !meta[1]) return renderBlock(b);
+  const sub = `${ar(meta[1])} ${meta[2]} — افتح تشوفهم`;
+  return `<details class="pblock"><summary class="folder foldrow"><span class="ic">${meta[0]}</span><span class="folder-tx"><b>${esc(b.heading || '')}</b><small>${esc(sub)}</small></span><span class="chev">›</span></summary><div class="pbody">${renderBlock(b)}</div></details>`;
+}
+
 function viewProject(id) {
   const p = D.projects.find((x) => x.id === id);
   if (!p) return `<div class="empty">المشروع مش موجود</div>${backBtn('#/projects')}`;
@@ -1987,7 +2002,7 @@ function viewProject(id) {
   return `${backBtn('#/projects', 'المشاريع')}
   <h1>${esc(p.icon || '')} ${esc(p.title || p.name)}</h1>
   ${p.summary ? `<div class="hero"><span class="ic">📌</span><div><p>${esc(p.summary)}</p></div></div>` : ''}
-  ${blocks.map(renderBlock).join('')}
+  ${blocks.map(projBlock).join('')}
   ${ver ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(String(ver).replace(/^الإصدار الحالي:?\s*/, ''))}</small></span></div>` : (p.badge ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(p.badge)}</small></span></div>` : '')}`;
 }
 
