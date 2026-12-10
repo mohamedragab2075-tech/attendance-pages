@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٣:٥٩ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٩ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٤:٢٩ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٢٩ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,11 +263,11 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.97';
+const HUB_VER = 'V.99';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
-  channels: [], stats: [], videos: [], projects: [], sites: [], meta: {}, changelog: [],
+  channels: [], stats: [], videos: [], projects: [], pe: [], sites: [], meta: {}, changelog: [],
 };
 let session = null;
 let LAST_PATH = '';
@@ -279,11 +279,15 @@ async function loadAll() {
   const map = [
     ['hub_programs', 'programs'], ['hub_program_files', 'files'], ['hub_program_history', 'history'],
     ['hub_clients', 'clients'], ['hub_client_secrets', 'secrets'], ['hub_channels', 'channels'],
-    ['hub_channel_stats', 'stats'], ['hub_videos', 'videos'], ['hub_projects', 'projects'],
+    ['hub_channel_stats', 'stats'], ['hub_videos', 'videos'], ['hub_projects', 'projects'], ['hub_page_elements', 'pe'],
   ];
   for (const [table, key] of map) {
     const { data, error } = await sb.from(table).select('*');
-    if (error) throw new Error(`${table}: ${error.message}`);
+    if (error) {
+      // جدول ملفات/عناصر الصفحة لو لسه مش موجود، الصفحة تشتغل من غيره بدل ما تقع
+      if (table === 'hub_page_elements') { D[key] = []; continue; }
+      throw new Error(`${table}: ${error.message}`);
+    }
     D[key] = (data || []).sort(bySort);
   }
   try {
@@ -300,6 +304,7 @@ async function loadAll() {
   if (meta.error) throw new Error(`hub_meta: ${meta.error.message}`);
   D.meta = {};
   (meta.data || []).forEach((r) => { D.meta[r.key] = r.value; });
+  LOADED = true;
 }
 
 const programsById = () => Object.fromEntries(D.programs.map((p) => [p.id, p]));
@@ -321,7 +326,7 @@ function header() {
 }
 
 function shell(inner) {
-  return `${header()}<main class="wrap">${inner}<p class="stamp">${esc(stampNow())}</p>${footer()}</main>`;
+  return `${header()}<main class="wrap">${editBar()}${inner}<p class="stamp">${esc(stampNow())} · ${esc(HUB_VER)}</p>${footer()}</main>`;
 }
 
 function footer() {
@@ -381,6 +386,7 @@ function render() {
     else if (p[0] === 'projects' && p.length === 1) html = viewProjects();
     else if (p[0] === 'projects' && p.length === 2) html = viewProject(p[1]);
     else if (p[0] === 'passwords') html = viewPasswords();
+    else if (p[0] === 'page-edit') html = viewPageEdit();
     else html = `<div class="empty">الصفحة مش موجودة</div>${backBtn('#/', 'الرئيسية')}`;
   } catch (e) {
     html = `<div class="err">حصلت مشكلة في العرض — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div>`;
@@ -424,6 +430,37 @@ function bind() {
       catch { el.textContent = 'مش متاح'; }
     };
   });
+  document.querySelectorAll('[data-pedo]').forEach((b) => {
+    b.onclick = async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const kind = b.getAttribute('data-pekind');
+      const ref = b.getAttribute('data-pe');
+      const act = b.getAttribute('data-pedo');
+      const grp = b.closest('[data-pegroup]');
+      const refs = grp ? [...grp.querySelectorAll('[data-peitem]')].map((el) => el.getAttribute('data-peitem')) : [ref];
+      b.disabled = true;
+      try {
+        if (act === 'hide') await peSet(kind, ref, { hidden: !peHidden(kind, ref) });
+        else if (act === 'remove') {
+          if (!window.confirm('هيتشال من الصفحة بس، والأصل مش بيتمسح. تقدر ترجعه من «اللي شلته». تكمل؟')) { b.disabled = false; return; }
+          await peSet(kind, ref, { removed: true });
+        } else if (act === 'up' || act === 'down') await peMove(kind, refs, ref, act === 'up' ? -1 : 1);
+        await loadAll(); render();
+      } catch (err) { b.disabled = false; }
+    };
+  });
+  document.querySelectorAll('[data-perestore]').forEach((b) => {
+    b.onclick = async () => {
+      const kind = b.getAttribute('data-perestore-kind');
+      const ref = b.getAttribute('data-perestore');
+      b.disabled = true;
+      try { await peSet(kind, ref, { removed: false, hidden: false }); await loadAll(); render(); } catch (err) { b.disabled = false; }
+    };
+  });
+  const eOn = document.getElementById('edit-on');
+  if (eOn) eOn.onclick = () => { EDIT.on = true; render(); };
+  const eOff = document.getElementById('edit-off');
+  if (eOff) eOff.onclick = () => { EDIT.on = false; render(); };
   const devBox = document.getElementById('dev-box');
   if (devBox) { const pp = parse(); if (pp.length === 5) loadDevices(devBox, pp[1], pp[3]); }
   const accBox = document.getElementById('acc-box');
@@ -452,7 +489,7 @@ function renderLogin(msg) {
     <div id="login-msg"></div>
     <div class="or">أو</div>
     <div class="soon">🔒 الدخول بجوجل هيتفعّل قريب</div>
-    <p class="stamp">${esc(stampNow())}</p>
+    <p class="stamp">${esc(stampNow())} · ${esc(HUB_VER)}</p>
     ${footer()}
   </div>`;
 
@@ -594,21 +631,101 @@ function viewServers() {
   <button class="btn btn-sm" id="srvrefresh">أعد الفحص</button>`;
 }
 
+/* ============ تعديل الصفحة: إخفاء / شيل من الصفحة / ترتيب ============
+   كل عنصر على الصفحة (مربع، مشروع، ملف، قسم) ليه صف في hub_page_elements.
+   الشيل = removed، الأصل مش بيتمسح. الإخفاء = hidden. الترتيب = sort. */
+const EDIT = { on: false };
+let LOADED = false;   // لما يخلص أول تحميل، الأرقام تظهر؛ قبل كده «…» مش صفر
+const peAll = () => (D.pe || []);
+const peRow = (kind, ref) => peAll().find((r) => r.kind === kind && r.ref_id === ref);
+const peHidden = (kind, ref) => !!(peRow(kind, ref) || {}).hidden;
+const peGone = (kind, ref) => !!(peRow(kind, ref) || {}).removed;
+function peVisible(kind, refs) {
+  const rows = refs.map((r, i) => ({ r, i, s: ((peRow(kind, r) || {}).sort ?? (i + 1) * 10) }));
+  return rows.sort((a, b) => (a.s - b.s) || (a.i - b.i))
+    .filter((x) => (EDIT.on ? !peGone(kind, x.r) : (!peGone(kind, x.r) && !peHidden(kind, x.r))))
+    .map((x) => x.r);
+}
+async function peSet(kind, ref, patch) {
+  await sb.from('hub_page_elements').upsert({ id: kind + ':' + ref, kind, ref_id: ref, ...patch }, { onConflict: 'id' });
+}
+async function peMove(kind, refs, ref, dir) {
+  const i = refs.indexOf(ref);
+  const j = dir < 0 ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= refs.length) return;
+  const arr = refs.slice();
+  const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  await sb.from('hub_page_elements').upsert(arr.map((r, k) => ({ id: kind + ':' + r, kind, ref_id: r, sort: (k + 1) * 10 })), { onConflict: 'id' });
+}
+function peCtl(kind, ref) {
+  if (!EDIT.on) return '';
+  const h = peHidden(kind, ref);
+  const st = 'padding:6px 9px;font-size:11.5px;border-radius:8px;border:1px solid #d9d3c6;background:#fff;font-family:inherit';
+  const at = `data-pe="${esc(ref)}" data-pekind="${esc(kind)}"`;
+  return `<div style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 10px">
+    <button class="copybtn" type="button" data-pedo="hide" ${at} style="${st}">${h ? '👁 رجّعه ظاهر' : '👁 إخفاء'}</button>
+    <button class="copybtn" type="button" data-pedo="remove" ${at} style="${st}">🗑 شيل من الصفحة</button>
+    <button class="copybtn" type="button" data-pedo="up" ${at} style="${st}">↑</button>
+    <button class="copybtn" type="button" data-pedo="down" ${at} style="${st}">↓</button>
+  </div>`;
+}
+function blockRef(b, i) {
+  const t = String((b && (b.heading || b.kind)) || 'b').trim().replace(/\s+/g, '-').replace(/[^\u0600-\u06FF\w-]/g, '').slice(0, 40);
+  return (t || 'b') + '-' + i;
+}
+function editBar() {
+  if (!session) return '';
+  const gone = peAll().filter((r) => r.removed).length;
+  if (!EDIT.on) {
+    return `<div style="margin:10px 0 2px"><button class="btn btn-sm" id="edit-on" type="button" style="width:auto;padding:8px 18px">✏️ تعديل الصفحة</button></div>`;
+  }
+  return `<div style="border:1px dashed #d9d3c6;border-radius:12px;padding:10px 12px;margin:10px 0 6px;background:#fffdf7">
+    <b>وضع التعديل شغال.</b> كل عنصر جنبه إخفاء / شيل / ↑↓. «شيل» بيشيله من الصفحة بس، والأصل مش بيتمسح.
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn btn-sm" id="edit-off" type="button" style="width:auto;padding:8px 18px">خلصت</button>
+      <a class="btn btn-sm" href="#/page-edit" style="width:auto;padding:8px 18px;text-decoration:none;display:inline-block">اللي شلته (${ar(gone)})</a>
+    </div></div>`;
+}
+function viewPageEdit() {
+  const rows = peAll().filter((r) => r.removed || r.hidden);
+  const label = { tile: 'مربع في الرئيسية', project: 'مشروع', file: 'ملف جوه مشروع', block: 'قسم جوه مشروع' };
+  const nm = (r) => r.title || r.ref_id;
+  return `${backBtn('#/', 'الرئيسية')}
+  <h1>🗂️ اللي شلته أو خفيته</h1>
+  <p class="sub">${rows.length ? `${ar(rows.length)} عنصر — تقدر ترجّع أي واحد فيهم في أي وقت. الأصل مش بيتمسح.` : 'مفيش حاجة مشالة ولا مخفية'}</p>
+  <div class="rows">${rows.map((r) => `<div class="row">
+    <div class="row-h"><span class="dot t-${r.removed ? 'bad' : 'mute'}">•</span><span class="row-n">${esc(nm(r))}</span>${r.removed ? pill('bad', 'مشال') : pill('mute', 'مخفي')}</div>
+    <p class="solo" style="margin:6px 0 8px">${esc(label[r.kind] || r.kind)}</p>
+    <button class="copybtn" type="button" data-perestore="${esc(r.ref_id)}" data-perestore-kind="${esc(r.kind)}" style="padding:6px 10px;font-size:11.5px;border-radius:8px;border:1px solid #d9d3c6;background:#fff;font-family:inherit">↩️ رجّعه للصفحة</button>
+  </div>`).join('')}</div>`;
+}
+
+function homeTiles() {
+  const all = [
+    { ref: 'sites', href: '#/sites', icon: '🌐', title: 'المواقع', sub: `${ar(D.sites.length)} موقع` },
+    { ref: 'apps', href: '#/apps', icon: '🧩', title: 'البرامج', sub: `${ar(D.programs.length)} برامج` },
+    { ref: 'clients', href: '#/clients', icon: '🏢', title: 'العملاء', sub: D.clients.length === 1 ? 'عميل واحد' : ar(D.clients.length) + ' عملاء' },
+    { ref: 'media', href: '#/media', icon: '🎬', title: 'الميديا', sub: 'القنوات والأرقام' },
+    ...['self', 'work', 'other'].map((k) => ({ ref: 'pj-' + k, href: `#/projects/g/${k}`, icon: PJ_ICON[k], title: PJ[k], sub: `${ar(projectsIn(k).length)} مشروع` })),
+    ...(jobsProj() ? [{ ref: 'jobs', href: '#/projects/jobs', icon: '💼', title: 'وظائف لينكد إن', sub: jobsProj().summary || '' }] : []),
+    { ref: 'passwords', href: '#/passwords', icon: '🔑', title: 'كلمات السر', sub: `${ar(D.secrets.length)} حساب` },
+  ];
+  const keep = peVisible('tile', all.map((t) => t.ref));
+  return keep.map((r) => all.find((t) => t.ref === r)).filter(Boolean).map((t) => ({ ...t, hidden: peHidden('tile', t.ref) }));
+}
+
 function viewHome() {
-  return `${statStrip()}
+  return `
   <h1>الرئيسية</h1>
   <p class="sub">كل حاجة في مكان واحد: البرامج، العملاء، الميديا، والمشاريع.</p>
+  ${statStrip()}
+  <div class="tiles" data-pegroup="tile">
+    ${homeTiles().map((t) => `<div data-peitem="${esc(t.ref)}" style="${t.hidden ? 'opacity:.5' : ''}">
+      <a class="tile" href="${esc(t.href)}" style="width:100%"><span class="ic">${t.icon}</span><b>${esc(t.title)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</a>
+      ${t.hidden ? pill('mute', 'مخفي') : ''}${peCtl('tile', t.ref)}</div>`).join('')}
+  </div>
   ${srvStrip()}
   ${digestRows()}
-  <div class="tiles">
-    ${tile('#/sites', '🌐', 'المواقع', `${ar(D.sites.length)} موقع`)}
-    ${tile('#/apps', '🧩', 'البرامج', `${ar(D.programs.length)} برامج`)}
-    ${tile('#/clients', '🏢', 'العملاء', `${D.clients.length === 1 ? 'عميل واحد' : ar(D.clients.length) + ' عملاء'}`)}
-    ${tile('#/media', '🎬', 'الميديا', 'القنوات والأرقام')}
-    ${['self', 'work', 'other'].map((k) => tile(`#/projects/g/${k}`, PJ_ICON[k], PJ[k], `${ar(projectsIn(k).length)} مشروع`)).join('')}
-    ${jobsProj() ? tile('#/projects/jobs', '💼', 'وظائف لينكد إن', jobsProj().summary || '') : ''}
-    ${tile('#/passwords', '🔑', 'كلمات السر', `${ar(D.secrets.length)} حساب`)}
-  </div>
   ${foldRow('#/log', '🗒️', 'آخر التعديلات', `${ar(logFor(null).length)} تعديل — الأحدث فوق`)}`;
 }
 
@@ -654,12 +771,20 @@ function shortStamp() {
 }
 
 function statStrip() {
-  return `<div class="stats">
-    <div class="stat"><b>${ar(D.programs.length)}</b><span>برامج</span></div>
-    <div class="stat"><b>${ar(D.clients.length)}</b><span>عملاء</span></div>
-    <div class="stat"><b id="dev-count">…</b><span>أجهزة مفعّلة</span></div>
-    <div class="stat"><b>${esc(shortStamp())}</b><span>آخر تحديث للصفحة</span></div>
-  </div>`;
+  const items = [
+    { ref: 'n-programs', href: '#/apps', num: LOADED ? ar(D.programs.length) : '…', label: 'برامج' },
+    { ref: 'n-clients', href: '#/clients', num: LOADED ? ar(D.clients.length) : '…', label: 'عملاء' },
+    { ref: 'n-devices', href: '', num: '<span id="dev-count">…</span>', label: 'أجهزة مفعّلة' },
+    { ref: 'n-stamp', href: '#/log', num: esc(shortStamp()), label: 'آخر تحديث للصفحة' },
+  ];
+  const keep = peVisible('stat', items.map((i) => i.ref));
+  return `<div class="stats" data-pegroup="stat">${keep.map((r) => {
+    const it = items.find((x) => x.ref === r);
+    const hid = peHidden('stat', r);
+    return `<div data-peitem="${esc(r)}" style="display:flex;flex-direction:column;min-width:0;${hid ? 'opacity:.5' : ''}">
+      ${it.href ? `<a class="stat" href="${esc(it.href)}" style="text-decoration:none;color:inherit;width:100%"><b>${it.num}</b><span>${esc(it.label)}</span></a>` : `<div class="stat"><b>${it.num}</b><span>${esc(it.label)}</span></div>`}
+      ${peCtl('stat', r)}</div>`;
+  }).join('')}</div>`;
 }
 
 async function loadDeviceCount() {
@@ -1977,14 +2102,18 @@ function viewProjects() {
 
 function viewProjectGroup(k) {
   const key = PJ[k] ? k : 'other';
-  const list = projectsIn(key);
+  const all = projectsIn(key);
+  const keep = peVisible('project', all.map((p) => p.id));
+  const list = keep.map((id) => all.find((p) => p.id === id)).filter(Boolean);
   return `${backBtn('#/', 'الرئيسية')}
   <h1>${PJ_ICON[key]} ${esc(PJ[key])}</h1>
-  ${list.length ? `<div class="grid">
-    ${list.map((p) => `<a class="card" href="#/projects/${encodeURIComponent(p.id)}">
+  ${list.length ? `<div class="grid" data-pegroup="project">
+    ${list.map((p) => `<div data-peitem="${esc(p.id)}" style="${peHidden('project', p.id) ? 'opacity:.5' : ''}">
+      <a class="card" href="#/projects/${encodeURIComponent(p.id)}" style="width:100%">
       <span class="ic">${esc(p.icon || '📁')}</span>
       <span class="card-tx"><b>${esc(p.name)}</b>${p.summary ? `<small>${esc(p.summary)}</small>` : ''}</span>
-      <span class="chev">›</span></a>`).join('')}
+      <span class="chev">›</span></a>
+      ${peHidden('project', p.id) ? pill('mute', 'مخفي') : ''}${peCtl('project', p.id)}</div>`).join('')}
   </div>` : '<div class="empty">الفولدر ده فاضي</div>'}`;
 }
 
@@ -2047,15 +2176,39 @@ function projBlock(b) {
   return `<details class="pblock"><summary class="folder foldrow"><span class="ic">${meta[0]}</span><span class="folder-tx"><b>${esc(b.heading || '')}</b><small>${esc(sub)}</small></span><span class="chev">›</span></summary><div class="pbody">${renderBlock(b)}</div></details>`;
 }
 
+function pfilesFor(pid) {
+  return (D.pe || [])
+    .filter((r) => r.kind === 'file' && r.parent === pid && !r.removed && (EDIT.on || !r.hidden))
+    .sort((x, y) => ((x.sort || 0) - (y.sort || 0)) || String(x.title || '').localeCompare(String(y.title || ''), 'ar'));
+}
+
+function pfBlock(pid) {
+  const rows = pfilesFor(pid);
+  if (!rows.length) return '';
+  return `<h3>📁 ملفات المشروع</h3><div class="rows" data-pegroup="file">${rows.map((f) => `<div class="row" data-peitem="${esc(f.ref_id)}" style="${f.hidden ? 'opacity:.5' : ''}">
+    <div class="row-h"><span class="dot t-${f.hidden ? 'mute' : 'info'}">•</span><span class="row-n">${esc(f.title || 'ملف')}</span>${f.hidden ? pill('mute', 'مخفي') : ''}</div>
+    <p class="solo" style="margin:6px 0 8px"><a href="${esc(f.href || '#')}" target="_blank" rel="noopener">افتح الملف ↗</a></p>
+    ${peCtl('file', f.ref_id)}</div>`).join('')}</div>`;
+}
+
 function viewProject(id) {
   const p = D.projects.find((x) => x.id === id);
   if (!p) return `<div class="empty">المشروع مش موجود</div>${backBtn('#/projects')}`;
-  const blocks = (p.body && p.body.blocks) || [];
+  const rawBlocks = (p.body && p.body.blocks) || [];
+  const bIndex = rawBlocks.map((b, i) => ({ b, i, ref: p.id + ':' + blockRef(b, i) }));
+  const bKeep = peVisible('block', bIndex.map((x) => x.ref));
+  const blocks = bKeep.map((r) => { const it = bIndex.find((x) => x.ref === r); return it ? it.b : null; }).filter(Boolean);
   const ver = projVerLine(p);
   return `${backBtn('#/projects', 'المشاريع')}
   <h1>${esc(p.icon || '')} ${esc(p.title || p.name)}</h1>
   ${p.summary ? `<div class="hero"><span class="ic">📌</span><div><p>${esc(p.summary)}</p></div></div>` : ''}
-  ${blocks.map(projBlock).join('')}
+  <div data-pegroup="block">${blocks.map((b) => {
+    const it = bIndex.find((x) => x.b === b);
+    const ref = it ? it.ref : p.id + ':b';
+    const hid = peHidden('block', ref);
+    return `<div data-peitem="${esc(ref)}" style="${hid ? 'opacity:.5' : ''}">${projBlock(b)}${hid ? pill('mute', 'مخفي') : ''}${peCtl('block', ref)}</div>`;
+  }).join('')}</div>
+  ${pfBlock(p.id)}
   ${ver ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(String(ver).replace(/^الإصدار الحالي:?\s*/, ''))}</small></span></div>` : (p.badge ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(p.badge)}</small></span></div>` : '')}`;
 }
 
