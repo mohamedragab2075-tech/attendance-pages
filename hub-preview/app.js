@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٥:٣٦ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٥ و٣٦ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٥:٤١ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٥ و٤١ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.101';
+const HUB_VER = 'V.102';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -300,7 +300,7 @@ function cacheWrite() {
   } catch (e) {}
 }
 function cacheClear() {
-  try { sessionStorage.removeItem(CACHE_KEY); } catch (e) {}
+  try { sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('devCountV1'); } catch (e) {}
 }
 function dataLine() {
   if (!DATA_AT) return '';
@@ -845,6 +845,14 @@ function statStrip() {
 async function loadDeviceCount() {
   const el = document.getElementById('dev-count');
   if (!el) return;
+  const CK = 'devCountV1';
+  try {
+    const raw = sessionStorage.getItem(CK);
+    if (raw) {
+      const o = JSON.parse(raw);
+      if (o && o.t && (Date.now() - o.t) < CACHE_MS) { el.textContent = o.v; return; }
+    }
+  } catch (e) {}
   const linked = D.clients.filter((c) => c.control_key && c.anon_key && c.server_url);
   if (!linked.length) { el.textContent = '—'; return; }
   const res = await Promise.all(linked.map(async (c) => {
@@ -860,7 +868,9 @@ async function loadDeviceCount() {
   const good = res.filter((x) => x != null);
   const total = good.reduce((a, b) => a + b, 0);
   if (!good.length) { el.textContent = '—'; return; }
-  el.textContent = ar(total) + (good.length < linked.length ? '+' : '');
+  const txt = ar(total) + (good.length < linked.length ? '+' : '');
+  el.textContent = txt;
+  try { sessionStorage.setItem(CK, JSON.stringify({ t: Date.now(), v: txt })); } catch (e) {}
 }
 
 function viewAllClients() {
