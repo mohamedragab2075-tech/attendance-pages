@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٣:٤٣ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٣ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٣:٤٧ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٧ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.93';
+const HUB_VER = 'V.94';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -906,9 +906,23 @@ function manHref(m, fallback) {
   return raw + (raw.indexOf('?') >= 0 ? '&' : '?') + 'download=' + encodeURIComponent(name);
 }
 
+function normShort(v) {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  return /^https?:\/\//i.test(t) ? t : (/^[a-z0-9.-]+\.[a-z]{2,}\//i.test(t) ? 'https://' + t : '');
+}
+
+// اللينك القصير الثابت لملف برنامج، ولو مفيش بيرجع اللينك المباشر
+function shortFor(url) {
+  const u = String(url || '').trim().split('?')[0];
+  if (!u) return '';
+  const hit = (D.files || []).find((f) => f.short_href && String(f.href || '').split('?')[0] === u);
+  return hit ? normShort(hit.short_href) : '';
+}
+
 function fileRow(f) {
   const m = manFor(f.href, f.platform);
-  const href = manHref(m, f.href);
+  const href = normShort(f.short_href) || manHref(m, f.href);
   const ver = latVer(manVersion(m) || f.ver || '');
   const code = manCode(m);
   const isApk = /\.apk(\?|$)/i.test(href);
@@ -1852,9 +1866,11 @@ function viewClientSection(appId, cid, sec) {
     const supRef = (String(c.server_url || '').match(/^https:\/\/([a-z0-9]{15,})\.supabase\.co/i) || [])[1] || '';
     const mail = String(c.email || '').trim();
     const rows = [];
-    rows.push(linkRow('لينك الموبايل — ابعته للعميل', 'تسطيب التطبيق على الموبايل', mh));
-    rows.push(linkRow('لينك الكمبيوتر — افتح من أي جهاز', 'نسخة تفتح من المتصفح على أي جهاز', wh));
-    rows.push(linkRow('ملف الإصدار اللي الصفحة بتقرا منه', 'ملف JSON بيتقرا تلقائي عشان يعرف آخر نسخة', manUrl));
+    const aShort = normShort(c.android_short) || shortFor(mh) || mh;
+    const wShort = shortFor(wh) || wh;
+    rows.push(linkRow('لينك الموبايل — ابعته للعميل', 'تسطيب التطبيق على الموبايل', aShort, aShort));
+    rows.push(linkRow('لينك الكمبيوتر — افتح من أي جهاز', 'نسخة تفتح من المتصفح على أي جهاز', wShort, wShort));
+    if (manUrl) rows.push(`<div class="kv-i" style="opacity:.55;padding:8px 14px"><span style="font-size:11px">ملف الإصدار — الصفحة بتقرا منه، مش بيتبعت لحد</span><b style="font-size:10.5px;font-weight:400;word-break:break-all;direction:ltr;text-align:start">${esc(manUrl)}</b></div>`);
     rows.push(linkRow('إيميل الجيميل', 'إيميل المشروع', mail ? 'mailto:' + mail : '', mail));
     // سيرفر عايدة مستني تحديد السيرفر الصح، فمش بنحط لينك تحتها دلوقتي
     rows.push(linkRow('السيرفر', 'سيرفر البيانات اللي البرنامج بيشتغل عليه', c.id === 'aida' ? '' : fullLink(c.server_url)));
