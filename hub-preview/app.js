@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٣:٤٩ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٩ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٣:٥٦ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٦ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.95';
+const HUB_VER = 'V.96';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -377,6 +377,7 @@ function render() {
     else if (p[0] === 'log') html = viewLog();
     else if (p[0] === 'sites') html = viewSites();
     else if (p[0] === 'media') html = viewMedia();
+    else if (p[0] === 'projects' && p[1] === 'g' && p.length === 3) html = viewProjectGroup(p[1]);
     else if (p[0] === 'projects' && p.length === 1) html = viewProjects();
     else if (p[0] === 'projects' && p.length === 2) html = viewProject(p[1]);
     else if (p[0] === 'passwords') html = viewPasswords();
@@ -599,13 +600,14 @@ function viewHome() {
   <p class="sub">كل حاجة في مكان واحد: البرامج، العملاء، الميديا، والمشاريع.</p>
   ${srvStrip()}
   ${digestRows()}
-  <div class="grid">
-    ${card('#/sites', '🌐', 'المواقع', `${ar(D.sites.length)} موقع — افتح بسرعة`)}
-    ${card('#/apps', '🧩', 'البرامج', `${ar(D.programs.length)} برامج — الإصدارات واللينكات`)}
-    ${card('#/clients', '🏢', 'العملاء والسيرفرات', `${D.clients.length === 1 ? 'عميل واحد' : ar(D.clients.length) + ' عميل'} — السيرفر والحسابات والأجهزة`)}
-    ${card('#/media', '🎬', 'الميديا', 'القنوات والأرقام والفيديوهات')}
-    ${card('#/projects', '📁', 'المشاريع', `${ar(D.projects.length)} مشروع`)}
-    ${card('#/passwords', '🔑', 'كلمات السر', `${ar(D.secrets.length)} حساب`)}
+  <div class="tiles">
+    ${tile('#/sites', '🌐', 'المواقع', `${ar(D.sites.length)} موقع`)}
+    ${tile('#/apps', '🧩', 'البرامج', `${ar(D.programs.length)} برامج`)}
+    ${tile('#/clients', '🏢', 'العملاء', `${D.clients.length === 1 ? 'عميل واحد' : ar(D.clients.length) + ' عملاء'}`)}
+    ${tile('#/media', '🎬', 'الميديا', 'القنوات والأرقام')}
+    ${['self', 'work', 'other'].map((k) => tile(`#/projects/g/${k}`, PJ_ICON[k], PJ[k], `${ar(projectsIn(k).length)} مشروع`)).join('')}
+    ${jobsProj() ? tile('#/projects/jobs', '💼', 'وظائف لينكد إن', jobsProj().summary || '') : ''}
+    ${tile('#/passwords', '🔑', 'كلمات السر', `${ar(D.secrets.length)} حساب`)}
   </div>
   ${foldRow('#/log', '🗒️', 'آخر التعديلات', `${ar(logFor(null).length)} تعديل — الأحدث فوق`)}`;
 }
@@ -691,6 +693,16 @@ function viewAllClients() {
       <span class="ic">${esc(c.icon || '🏢')}</span>
       <span class="folder-tx"><b>${esc(c.name)}</b><small>${esc((progs[c.program_id] || {}).name || '')}${c.server_status ? ' — ' + esc(c.server_status) : ''}</small></span>
       <span class="chev">›</span></a>`).join('')}</div>` : `<div class="empty">مفيش عملاء مسجلين لسه</div>`}`;
+}
+
+const PJ = { self: 'مشاريع شخصيه', work: 'مشاريع الشغل', other: 'مشاريع أخرى' };
+const PJ_ICON = { self: '📁', work: '🛠️', other: '📂' };
+const projFolder = (p) => (p && (p.folder === 'self' || p.folder === 'work' || p.folder === 'other')) ? p.folder : 'other';
+const projectsIn = (k) => (D.projects || []).filter((p) => p.id !== 'jobs' && projFolder(p) === k);
+const jobsProj = () => (D.projects || []).find((p) => p.id === 'jobs');
+
+function tile(href, icon, title, sub) {
+  return `<a class="tile" href="${href}"><span class="ic">${icon}</span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</a>`;
 }
 
 function card(href, icon, title, sub) {
@@ -1956,18 +1968,24 @@ function viewMedia() {
 
 /* ============ المشاريع ============ */
 function viewProjects() {
-  const decisions = Array.isArray(D.meta.decisions) ? D.meta.decisions : [];
   return `${backBtn('#/', 'الرئيسية')}
   <h1>المشاريع</h1>
-  <p class="sub">${ar(D.projects.length)} مشروع</p>
-  ${decisions.length ? `<section class="sect"><h2>✋ مستني قرارك <span class="pill t-wait">${ar(decisions.length)} قرارات</span></h2>
-    <div class="kv">${decisions.map((d) => `<div class="kv-i"><span>${esc(d.name)}</span><b>${esc(d.value || 'مستني')}</b>${d.detail ? `<small style="color:var(--ink2);font-weight:400">${esc(d.detail)}</small>` : ''}</div>`).join('')}</div></section>` : ''}
-  <div class="grid">
-    ${D.projects.map((p) => `<a class="card" href="#/projects/${encodeURIComponent(p.id)}">
-      <span class="ic">${esc(p.icon || '📁')}</span>
-      <span class="card-tx"><b>${esc(p.short || p.name)}</b>${projVerShort(p) ? `<small>${projVerShort(p)}</small>` : ''}<small>${esc(p.summary || '')}</small></span>
-      <span class="chev">›</span></a>`).join('')}
+  <div class="folders">
+    ${['self', 'work', 'other'].map((k) => folder(`#/projects/g/${k}`, PJ_ICON[k], PJ[k], `${ar(projectsIn(k).length)} مشروع`)).join('')}
   </div>`;
+}
+
+function viewProjectGroup(k) {
+  const key = PJ[k] ? k : 'other';
+  const list = projectsIn(key);
+  return `${backBtn('#/', 'الرئيسية')}
+  <h1>${PJ_ICON[key]} ${esc(PJ[key])}</h1>
+  ${list.length ? `<div class="grid">
+    ${list.map((p) => `<a class="card" href="#/projects/${encodeURIComponent(p.id)}">
+      <span class="ic">${esc(p.icon || '📁')}</span>
+      <span class="card-tx"><b>${esc(p.name)}</b>${p.summary ? `<small>${esc(p.summary)}</small>` : ''}</span>
+      <span class="chev">›</span></a>`).join('')}
+  </div>` : '<div class="empty">الفولدر ده فاضي</div>'}`;
 }
 
 function renderBlock(b) {
@@ -1989,6 +2007,13 @@ function renderBlock(b) {
   if (b.kind === 'texts') {
     return `<h3>${esc(b.heading)}</h3>${b.intro ? `<p class="sub">${esc(b.intro)}</p>` : ''}
       ${(b.texts || []).map((t) => `<div class="row" style="margin-bottom:8px"><div class="row-h"><span class="row-n">${esc(t.title)}</span></div><p class="solo" style="white-space:pre-wrap">${esc(t.body)}</p></div>`).join('')}`;
+  }
+  if (b.kind === 'jobs') {
+    return `<h3>${esc(b.heading || '')}</h3>${b.intro ? `<p class="sub">${esc(b.intro)}</p>` : ''}
+      <div class="rows">${(b.items || []).map((j) => `<details class="row"><summary class="row-h"><span class="dot t-info">•</span><span class="row-n">${esc(j.title)}</span><span class="chev">⌄</span></summary>
+        <p class="solo" style="white-space:pre-wrap">${esc(j.meta || '')}${j.why ? '\n' + esc(j.why) : ''}${j.gap ? '\n' + esc(j.gap) : ''}</p>
+        ${j.url ? `<a class="dl" href="${esc(j.url)}" target="_blank" rel="noopener" style="margin-top:8px"><span class="ic">↗️</span><span class="dl-tx"><b>قدّم على الوظيفة</b><small>${esc(j.co || '')}</small></span><span class="chev">›</span></a>` : ''}
+      </details>`).join('')}</div>`;
   }
   if (b.kind === 'callout') {
     return `<div class="hero"><span class="ic">💡</span><div><h2>${esc(b.title)}</h2><p>${esc(b.text)}</p></div></div>`;
@@ -2015,6 +2040,7 @@ function projBlock(b) {
     texts: ['📝', (b.texts || []).length, 'نص'],
     clients: ['🏢', (b.items || []).length, 'عميل'],
     videos: ['🎬', (b.videos || []).length, 'فيديو'],
+    jobs: ['💼', (b.items || []).length, 'وظيفة'],
   }[b.kind];
   if (!meta || !meta[1]) return renderBlock(b);
   const sub = `${ar(meta[1])} ${meta[2]} — افتح تشوفهم`;
