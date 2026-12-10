@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٢:٥٣ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٥٣ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٣:٠٠ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.90';
+const HUB_VER = 'V.91';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1597,8 +1597,6 @@ async function loadDevices(box, appId, cid, flash) {
   const usedRaw = devField(root, ['used', 'used_count', 'active', 'count', 'devices_count']);
   const used = usedRaw != null ? parseInt(usedRaw, 10) : devices.filter((x) => !devRevoked(x)).length;
   const ownDev = getOwnDev(cid);
-  // عايدة: التطبيق لسه مش بيسجّل أجهزة على السيرفر — لازم الكلام يبان صريح ومفيش رقم مضلل
-  const noDevReg = String(c.app_key || '').toLowerCase() === 'aida';
   const rows = devices.length ? devices.map((x) => {
     const code = String(devField(x, ['device', 'device_code', 'code', 'id']) || '—');
     const rev = devRevoked(x);
@@ -1643,11 +1641,10 @@ async function loadDevices(box, appId, cid, flash) {
     ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
     <div class="kv">
       ${kvRow('حالة الربط', 'مربوط')}
-      ${kvRow('الأجهزة المفعّلة', noDevReg ? 'لسه مفيش أجهزة مسجّلة' : ((limit == null || limit <= 0) ? String(used) : `${used} من ${limit}`))}
-      ${kvRow('المتاح من الحد', noDevReg ? ((limit == null || limit <= 0) ? 'مش محدد' : `الحد ${limit} — لسه مفيش استهلاك`) : ((limit == null || limit <= 0) ? 'مش محدد' : String(Math.max(0, limit - used))))}
+      ${kvRow('الأجهزة المفعّلة', (limit == null || limit <= 0) ? String(used) : `${used} من ${limit}`)}
+      ${kvRow('المتاح من الحد', (limit == null || limit <= 0) ? 'مش محدد' : String(Math.max(0, limit - used)))}
       ${kvRow('التطبيق', c.app_label || 'حضور وغياب')}
     </div>
-    ${noDevReg ? '<p class="solo" style="background:#fff8e6;border:1px solid #efd9a3;border-radius:12px;padding:10px 12px">التطبيق لسه مش بيسجّل أجهزة على السيرفر، فمفيش أجهزة بتظهر هنا. تسجيل الأجهزة هييجي مع بناء التطبيق الجاي، وساعتها الأجهزة هتظهر في القسم ده لوحدها.</p>' : ''}
     ${actBlock}
     <h2>حد الأجهزة</h2>
     <p class="solo">أقصى عدد أجهزة مفعلة للعميل ده. التغيير بيتحفظ على السيرفر ويسري على إصدار الأكواد الجديد.</p>
