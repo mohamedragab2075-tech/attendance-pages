@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٢:١٣ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و١٣ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٢:١٥ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و١٥ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -81,7 +81,10 @@ function appName(v) {
 }
 
 function srvLabel(c) {
-  return c.id === 'palm-city' ? 'سيرفر ' + String(c.name || '') : String(c.name || '');
+  const base = c.id === 'palm-city' ? 'سيرفر ' + String(c.name || '') : String(c.name || '');
+  const tag = c.app_key === 'stock' ? 'المخازن' : (c.app_key === 'fingerprint' ? 'الحضور' : '');
+  if (!tag || base.indexOf(tag) !== -1) return base;
+  return base + ' — ' + tag;
 }
 
 function srvState(c) {
@@ -260,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.84';
+const HUB_VER = 'V.85';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
