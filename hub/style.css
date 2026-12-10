@@ -190,3 +190,13 @@ input[type=text]{width:100%;min-height:48px;padding:0 14px;border:1px solid var(
 .addacc select{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--hair);border-radius:12px;background:#fff;font:inherit;font-size:15px}
 
 .vermiss{color:#8a5a00}
+
+/* V.83: فولدات الرئيسية */
+.foldrow{margin:10px 0}
+.foldrow.tone-warn{border-color:#e6c489;background:var(--wait-bg)}
+.foldrow.tone-err{border-color:#e6b3ad;background:var(--bad-bg)}
+.foldrow.tone-unk{background:#fff}
+.srvlist{border:1px solid var(--hair);border-radius:14px;overflow:hidden;background:#fff;margin:14px 0}
+.srvlist .srvbar{border-bottom:1px solid var(--hair)}
+.srvlist .srvbar:last-child{border-bottom:0}
+.srvnote{color:var(--ink2);font-size:12.5px;line-height:1.6;margin:10px 0 16px}
