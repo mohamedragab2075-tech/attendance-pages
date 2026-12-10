@@ -217,3 +217,12 @@ details.pblock[open]>summary.foldrow{border-bottom-left-radius:0;border-bottom-r
 .tile .ic{width:38px;height:38px;border-radius:12px;background:var(--mute-bg);display:flex;align-items:center;justify-content:center;font-size:19px}
 .tile b{font-size:14.5px;line-height:1.3}
 .tile small{color:var(--ink2);font-size:11.5px;line-height:1.45;margin-top:auto}
+
+/* وضع التعديل: كل مربع/كارت جوه غلاف، والكنترول بره اللينك عشان الضغط عليه ما يفتحش الصفحة */
+.tiles > div,.grid > div{display:flex;flex-direction:column;min-width:0}
+.tiles > div > .tile,.grid > div > .card{height:100%}
+
+/* الأرقام في أول الرئيسية: كل رقم لينك، والكنترول بره اللينك */
+.stats > div{display:flex;flex-direction:column;min-width:0}
+.stats > div > .stat{height:100%}
+.stats a.stat{text-decoration:none;color:inherit}
