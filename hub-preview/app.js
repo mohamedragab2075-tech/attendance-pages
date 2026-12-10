@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٤:٣٢ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٣٢ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٤:٤٤ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٤٤ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.99';
+const HUB_VER = 'V.100';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -2190,7 +2190,7 @@ function pfBlock(pid) {
   if (!rows.length) return '';
   return `<h3>📁 ملفات المشروع</h3><div class="rows" data-pegroup="file">${rows.map((f) => `<div class="row" data-peitem="${esc(f.ref_id)}" style="${f.hidden ? 'opacity:.5' : ''}">
     <div class="row-h"><span class="dot t-${f.hidden ? 'mute' : 'info'}">•</span><span class="row-n">${esc(f.title || 'ملف')}</span>${f.hidden ? pill('mute', 'مخفي') : ''}</div>
-    <p class="solo" style="margin:6px 0 8px"><a href="${esc(f.href || '#')}" target="_blank" rel="noopener">افتح الملف ↗</a></p>
+    <p class="solo f-acts" style="margin:6px 0 8px"><button type="button" class="btn-ghost fbtn" data-fopen="${esc(f.href || '')}" data-ftitle="${esc(f.title || '')}">افتح الملف ↗</button><button type="button" class="btn-ghost fbtn fbtn-dl" data-fget="${esc(f.href || '')}" data-ftitle="${esc(f.title || '')}">⤓ نزّل</button><span class="fmsg" data-fmsg="${esc(f.ref_id)}"></span></p>
     ${peCtl('file', f.ref_id)}</div>`).join('')}</div>`;
 }
 
@@ -2308,8 +2308,85 @@ function bindChangePassword() {
   if (btn) btn.onclick = (ev) => { ev.preventDefault(); run(); };
 }
 
+/* ============ ملفات المشروع: روابط موقّعة من bucket خاص ============ */
+const FILE_BUCKET = 'hub-files';
+const FILE_TTL = 3600; /* ساعة: يفتح الملف، يقراه، ويرجعله تاني */
+
+function fIsUrl(h) { return /^https?:\/\//i.test(String(h || '')); }
+function fErr(e) {
+  const c = e && e.code;
+  if (c === 'no-session') return 'سجّل الدخول تاني';
+  if (c === 'missing') return 'الملف مش مرفوع على السيرفر لسه';
+  return 'مش قادر أفتح الملف دلوقتي — جرّب تاني';
+}
+function fSay(ref, txt) {
+  if (!ref) return;
+  try {
+    const el = document.querySelector('[data-fmsg="' + ref.replace(/"/g, '') + '"]');
+    if (el) el.textContent = txt || '';
+  } catch (e) { /* ignore */ }
+}
+function fName(title, href) {
+  const t = String(title || '').trim().replace(/[\\/:*?"<>|]+/g, '-');
+  const m = String(href || '').match(/\.([a-z0-9]{2,5})$/i);
+  const ext = m ? m[1] : '';
+  return ext ? (t || 'ملف') + '.' + ext : (t || 'ملف');
+}
+async function fSigned(path) {
+  const s = await sb.auth.getSession();
+  const sess = s && s.data ? s.data.session : null;
+  if (!sess) { const e = new Error('no-session'); e.code = 'no-session'; throw e; }
+  const r = await sb.storage.from(FILE_BUCKET).createSignedUrl(path, FILE_TTL);
+  if (r && r.error) {
+    const msg = String(r.error.message || '');
+    const e = new Error(msg || 'sign');
+    e.code = (/not.?found|does not exist|404/i.test(msg)) ? 'missing' : 'sign';
+    throw e;
+  }
+  return r.data.signedUrl;
+}
+async function fOpen(href, ref) {
+  if (!href) { fSay(ref, 'الملف مش مربوط بالصف لسه'); return; }
+  if (fIsUrl(href)) { window.open(href, '_blank', 'noopener'); return; }
+  fSay(ref, 'بجهّز الملف…');
+  try {
+    const u = await fSigned(href);
+    fSay(ref, '');
+    window.open(u, '_blank', 'noopener');
+  } catch (e) { fSay(ref, fErr(e)); }
+}
+async function fDownload(href, ref, title) {
+  if (!href) { fSay(ref, 'الملف مش مربوط بالصف لسه'); return; }
+  if (fIsUrl(href)) { window.open(href, '_blank', 'noopener'); return; }
+  fSay(ref, 'بجهّز التحميل…');
+  try {
+    const u = await fSigned(href);
+    const res = await fetch(u);
+    if (!res.ok) { const e = new Error('fetch'); e.code = res.status === 400 || res.status === 404 ? 'missing' : 'sign'; throw e; }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fName(title, href);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 20000);
+    fSay(ref, '');
+  } catch (e) { fSay(ref, fErr(e)); }
+}
+
 /* ============ تشغيل ============ */
 document.addEventListener('click', (ev) => {
+  const f = ev.target && ev.target.closest ? ev.target.closest('[data-fopen],[data-fget]') : null;
+  if (f) {
+    ev.preventDefault(); ev.stopPropagation();
+    const row = f.closest('.row');
+    const ref = row ? (row.getAttribute('data-peitem') || '') : '';
+    const title = f.getAttribute('data-ftitle') || '';
+    if (f.hasAttribute('data-fget')) fDownload(f.getAttribute('data-fget') || '', ref, title);
+    else fOpen(f.getAttribute('data-fopen') || '', ref);
+    return;
+  }
   const b = ev.target && ev.target.closest ? ev.target.closest('[data-pw-eye]') : null;
   if (!b) return;
   ev.preventDefault(); ev.stopPropagation();
