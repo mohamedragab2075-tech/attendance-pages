@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٣:٥٦ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٦ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٣:٥٩ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٩ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.96';
+const HUB_VER = 'V.97';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -377,7 +377,7 @@ function render() {
     else if (p[0] === 'log') html = viewLog();
     else if (p[0] === 'sites') html = viewSites();
     else if (p[0] === 'media') html = viewMedia();
-    else if (p[0] === 'projects' && p[1] === 'g' && p.length === 3) html = viewProjectGroup(p[1]);
+    else if (p[0] === 'projects' && p[1] === 'g' && p.length === 3) html = viewProjectGroup(p[2]);
     else if (p[0] === 'projects' && p.length === 1) html = viewProjects();
     else if (p[0] === 'projects' && p.length === 2) html = viewProject(p[1]);
     else if (p[0] === 'passwords') html = viewPasswords();
