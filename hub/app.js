@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٤:٢٩ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٢٩ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٤:٣٢ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٣٢ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -276,6 +276,7 @@ const bySort = (a, b) => (a.sort || 0) - (b.sort || 0);
 const groupBy = (arr, key) => arr.reduce((m, x) => ((m[x[key]] = m[x[key]] || []).push(x), m), {});
 
 async function loadAll() {
+  LOADING = true;
   const map = [
     ['hub_programs', 'programs'], ['hub_program_files', 'files'], ['hub_program_history', 'history'],
     ['hub_clients', 'clients'], ['hub_client_secrets', 'secrets'], ['hub_channels', 'channels'],
@@ -305,6 +306,7 @@ async function loadAll() {
   D.meta = {};
   (meta.data || []).forEach((r) => { D.meta[r.key] = r.value; });
   LOADED = true;
+  LOADING = false;
 }
 
 const programsById = () => Object.fromEntries(D.programs.map((p) => [p.id, p]));
@@ -635,7 +637,8 @@ function viewServers() {
    كل عنصر على الصفحة (مربع، مشروع، ملف، قسم) ليه صف في hub_page_elements.
    الشيل = removed، الأصل مش بيتمسح. الإخفاء = hidden. الترتيب = sort. */
 const EDIT = { on: false };
-let LOADED = false;   // لما يخلص أول تحميل، الأرقام تظهر؛ قبل كده «…» مش صفر
+let LOADED = false;   // أول تحميل خلص
+let LOADING = false;  // تحميل شغال دلوقتي — الأرقام تبقى «…» لحد ما يخلص   // لما يخلص أول تحميل، الأرقام تظهر؛ قبل كده «…» مش صفر
 const peAll = () => (D.pe || []);
 const peRow = (kind, ref) => peAll().find((r) => r.kind === kind && r.ref_id === ref);
 const peHidden = (kind, ref) => !!(peRow(kind, ref) || {}).hidden;
@@ -772,8 +775,8 @@ function shortStamp() {
 
 function statStrip() {
   const items = [
-    { ref: 'n-programs', href: '#/apps', num: LOADED ? ar(D.programs.length) : '…', label: 'برامج' },
-    { ref: 'n-clients', href: '#/clients', num: LOADED ? ar(D.clients.length) : '…', label: 'عملاء' },
+    { ref: 'n-programs', href: '#/apps', num: (LOADED && !LOADING) ? ar(D.programs.length) : '…', label: 'برامج' },
+    { ref: 'n-clients', href: '#/clients', num: (LOADED && !LOADING) ? ar(D.clients.length) : '…', label: 'عملاء' },
     { ref: 'n-devices', href: '', num: '<span id="dev-count">…</span>', label: 'أجهزة مفعّلة' },
     { ref: 'n-stamp', href: '#/log', num: esc(shortStamp()), label: 'آخر تحديث للصفحة' },
   ];
