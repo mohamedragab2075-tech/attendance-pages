@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٥:٤١ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٥ و٤١ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ١٠:٠٤ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٠ و٤ دقايق مساءً (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.102';
+const HUB_VER = 'V.103';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -973,6 +973,20 @@ function distUrl(serverUrl, name) {
   return base + '/storage/v1/object/public/app-dist/' + name;
 }
 
+// مانيفست نسخة الكمبيوتر بيتحط في bucket تاني (app-desktop)
+function deskUrl(serverUrl, name) {
+  const base = String(serverUrl || '').replace(/\/+$/, '');
+  if (!base || !name) return '';
+  return base + '/storage/v1/object/public/app-desktop/' + name;
+}
+
+function deskNames(c) {
+  const out = [];
+  if (c && c.desk_manifest) out.push(String(c.desk_manifest));
+  if (c && c.id) out.push('attendance-' + String(c.id) + '-desk.json');
+  return out.filter((x, i) => out.indexOf(x) === i);
+}
+
 async function loadManifests() {
   const get = async (url) => {
     if (!url) return null;
@@ -994,7 +1008,13 @@ async function loadManifests() {
       const got = await get(distUrl(c.server_url, n));
       if (got) { man = got; name = n; break; }
     }
-    MAN.byClient[c.id] = { man, name };
+    // مانيفست نسخة الكمبيوتر (لو الناشر عمله) — عشان كارت الكمبيوتر يقرا رقمه منه زي الأندرويد
+    let desk = null;
+    for (const dn of deskNames(c)) {
+      const got = await get(deskUrl(c.server_url, dn));
+      if (got) { desk = got; break; }
+    }
+    MAN.byClient[c.id] = { man, name, desk };
   }
 }
 
@@ -1067,17 +1087,23 @@ function projVerLine(p) {
 }
 
 // مطابقة سجل برنامج بمانيفست: الأولوية لصاحب العميل، وإلا مطابقة اسم ملف الـAPK الفعلي من المانيفستات المحمّلة.
+const normUrl = (u) => String(u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+
 function manFor(href, platform, cid) {
   if (cid && MAN.byClient[cid] && MAN.byClient[cid].man) return MAN.byClient[cid].man;
   const h = String(href || '').toLowerCase();
   if (!h) return null;
   const all = [MAN.owner, MAN.client]
     .concat(Object.keys(MAN.byClient || {}).map((k) => MAN.byClient[k].man))
+    .concat(Object.keys(MAN.byClient || {}).map((k) => MAN.byClient[k].desk))
     .filter(Boolean);
+  const hn = normUrl(href);
   for (const m of all) {
     const a = String(m.apk_url || m.url || '').split('?')[0].toLowerCase();
     const base = a.split('/').pop();
     if (base && h.indexOf(base) >= 0) return m;
+    // نسخة الكمبيوتر بتتحط على جذر موقع، فاسم الملف فاضي — بنقارن اللينك نفسه
+    if (hn && normUrl(a) && normUrl(a) === hn) return m;
   }
   return null;
 }
