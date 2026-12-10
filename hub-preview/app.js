@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٢:٣٣ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٣٣ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٢:٤٥ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٤٥ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.88';
+const HUB_VER = 'V.89';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1537,8 +1537,8 @@ const ISSUE_ERRS = {
   not_admin: 'المفتاح مش مقبول كصلاحية إدارة على سيرفر العميل.',
   app: 'التطبيق مش معرّف على سيرفر العميل (app_key غلط).',
   bad_app: 'التطبيق مش معرّف على سيرفر العميل (app_key غلط).',
-  device: 'كود الجهاز مش صح — لازم ١٢ حرف/رقم.',
-  bad_device: 'كود الجهاز مش صح — لازم ١٢ حرف/رقم.',
+  device: 'كود الجهاز مش صح — لازم ٨ أو ١٢ حرف/رقم.',
+  bad_device: 'كود الجهاز مش صح — لازم ٨ أو ١٢ حرف/رقم.',
   device_revoked: 'الجهاز ده ملغي — علّم على «إرجاع جهاز ملفي» وأصدر كود جديد.',
   limit: 'وصلت لحد الأجهزة المسموح على السيرفر.',
   issue: 'السيرفر رفض الإصدار من غير سبب واضح.',
@@ -1630,8 +1630,8 @@ async function loadDevices(box, appId, cid, flash) {
     <h2>الأجهزة والتفعيل</h2>
     <p class="solo">كل جهاز بيفتح البرنامج أول مرة بيطلب كود تفعيل. من هنا تصدر الكود وتشوف الأجهزة المسجلة وتلغي جهاز من بعيد.</p>
     <label class="lbl" for="dev-code">كود الجهاز (زي ما هو في شاشة التفعيل)</label>
-    <input id="dev-code" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
-    <p class="solo">12 حرف/رقم. الشرطات اختيارية.</p>
+    <input id="dev-code" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX">
+    <p class="solo">انسخ الكود من شاشة التفعيل زي ما هو: ٨ أو ١٢ حرف/رقم. الشرطات اختيارية وحروف كبيرة أو صغيرة مش بتفرق.</p>
     <label class="lbl" for="dev-name">اسم الجهاز / اسم العميل (يظهر جنب الجهاز بعد التفعيل)</label>
     <input id="dev-name" type="text" autocomplete="off" placeholder="مثال: موبايل أستاذ سامي">
     <label class="chk"><input id="dev-restore" type="checkbox"><span>إرجاع جهاز ملفي (يلغي الإلغاء ويصدر كود جديد)</span></label>
@@ -1669,7 +1669,7 @@ async function loadDevices(box, appId, cid, flash) {
   if (issueBtn) issueBtn.onclick = async () => {
     const dev = norm(codeIn.value);
     const nm = String(nameIn.value || '').trim();
-    if (dev.length !== 12) { msg.innerHTML = '<div class="err">اكتب كود الجهاز كامل: ١٢ حرف/رقم.</div>'; return; }
+    if (dev.length !== 8 && dev.length !== 12) { msg.innerHTML = '<div class="err">اكتب كود الجهاز زي ما هو في شاشة التفعيل: ٨ أو ١٢ حرف/رقم.</div>'; return; }
     issueBtn.disabled = true; issueBtn.textContent = 'بيصدر…'; msg.innerHTML = ''; out.innerHTML = '';
     // الإصدار عن طريق app_client_act_issue (بتتحقق بمفتاح التحكم). لو سيرفر العميل لسه مفيهوش الدالة، بنرجع للقديمة.
     const restore = !!(restoreIn && restoreIn.checked);
@@ -1708,7 +1708,7 @@ async function loadDevices(box, appId, cid, flash) {
   if (vBtn) vBtn.onclick = async () => {
     const dev = norm(codeIn.value);
     const code = normCode(verifyIn.value);
-    if (dev.length !== 12 || code.length < 10) { msg.innerHTML = '<div class="err">محتاج كود الجهاز فوق، وكود التفعيل هنا.</div>'; return; }
+    if ((dev.length !== 8 && dev.length !== 12) || code.length < 10) { msg.innerHTML = '<div class="err">محتاج كود الجهاز فوق، وكود التفعيل هنا.</div>'; return; }
     vBtn.disabled = true; vBtn.textContent = 'بيتحقق…'; msg.innerHTML = '';
     try {
       const r = await clientRpc(c, 'app_act_verify', { p_app: actApp, p_device: dev, p_code: code });
