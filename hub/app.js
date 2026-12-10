@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٣:٤٢ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٢ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٣:٤٣ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٣ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.92';
+const HUB_VER = 'V.93';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -996,7 +996,8 @@ const CLIENT_SECTIONS = [
 
 // رقم نسخة الكمبيوتر/المتصفح بيتقرا من صف الملفات نفسه (hub_program_files) — مش من عمود مكتوب باليد
 function deskVer(p) {
-  const rows = (D.files || []).filter((f) => f.program_id === (p && p.app_id));
+  const pid = p && (p.app_id || p.id);
+  const rows = (D.files || []).filter((f) => f.program_id === pid);
   const d = rows.find((f) => /متصفح/.test(String(f.platform || '')))
     || rows.find((f) => /ويندوز/.test(String(f.platform || '')))
     || rows.find((f) => /ويب/.test(String(f.platform || '')));
