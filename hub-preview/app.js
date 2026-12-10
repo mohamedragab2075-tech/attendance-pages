@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٢:٠٩ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٩ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٢:١٣ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و١٣ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -119,11 +119,14 @@ function srvStrip() {
   const pick = (a) => rows.filter((r) => a.indexOf(r.st.state) !== -1).map((r) => srvLabel(r.c));
   const bad = pick(['error', 'fail']);
   const warn = pick(['warning', 'stale']);
-  const unk = pick(['unknown', 'loading']);
+  const unk = pick(['unknown']);
+  const loading = pick(['loading']);
+  const cap = (a) => (a.length > 2 ? a.slice(0, 2).join('، ') + ' و' + ar(a.length - 2) + ' غيرهم' : a.join('، '));
   let tone = 'tone-ok', txt = 'كلهم شغالين';
-  if (bad.length) { tone = 'tone-err'; txt = 'واقف: ' + bad.join('، '); }
-  else if (warn.length) { tone = 'tone-warn'; txt = 'محتاج نظرة: ' + warn.join('، '); }
-  else if (unk.length) { tone = 'tone-unk'; txt = 'مش معروف: ' + unk.join('، '); }
+  if (bad.length) { tone = 'tone-err'; txt = 'واقف: ' + cap(bad); }
+  else if (warn.length) { tone = 'tone-warn'; txt = 'محتاج نظرة: ' + cap(warn); }
+  else if (unk.length) { tone = 'tone-unk'; txt = 'مش معروف: ' + cap(unk); }
+  else if (loading.length) { tone = 'tone-unk'; txt = 'بيفحص…'; }
   const row = foldRow('#/servers', '🖥️', 'السيرفرات', `${ar(list.length)} سيرفر — ${txt}`, tone);
   return row.replace('class="folder foldrow', 'id="srvstrip" class="folder foldrow');
 }
@@ -257,7 +260,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.83';
+const HUB_VER = 'V.84';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
