@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٢:٤٥ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٤٥ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٢:٥٣ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٥٣ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -263,7 +263,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.89';
+const HUB_VER = 'V.90';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1618,16 +1618,12 @@ async function loadDevices(box, appId, cid, flash) {
       </div>
     </div>`;
   }).join('') : '<div class="empty">مفيش أجهزة مسجلة</div>';
-  box.innerHTML = `
-    ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
-    <div class="kv">
-      ${kvRow('حالة الربط', 'مربوط')}
-      ${kvRow('الأجهزة المفعّلة', noDevReg ? 'لسه مفيش أجهزة مسجّلة' : ((limit == null || limit <= 0) ? String(used) : `${used} من ${limit}`))}
-      ${kvRow('المتاح من الحد', noDevReg ? ((limit == null || limit <= 0) ? 'مش محدد' : `الحد ${limit} — لسه مفيش استهلاك`) : ((limit == null || limit <= 0) ? 'مش محدد' : String(Math.max(0, limit - used))))}
-      ${kvRow('التطبيق', c.app_label || 'حضور وغياب')}
-    </div>
-    ${noDevReg ? '<p class="solo" style="background:#fff8e6;border:1px solid #efd9a3;border-radius:12px;padding:10px 12px">التطبيق لسه مش بيسجّل أجهزة على السيرفر، فمفيش أجهزة بتظهر هنا. تسجيل الأجهزة هييجي مع بناء التطبيق الجاي، وساعتها الأجهزة هتظهر في القسم ده لوحدها.</p>' : ''}
-    <h2>الأجهزة والتفعيل</h2>
+  // تطبيق عايدة بيتحقق من الكود على الموبايل نفسه، فالصفحة مش بتقدر تصدر الكود بتاعه
+  const phoneVerifies = String(c.app_key || '').toLowerCase() === 'aida';
+  const actBlock = phoneVerifies
+    ? `<h2>الأجهزة والتفعيل</h2>
+    <p class="solo">كود التفعيل بيتطلع من برنامج الأكواد اللي معاك — مش من الصفحة دي.</p>`
+    : `    <h2>الأجهزة والتفعيل</h2>
     <p class="solo">كل جهاز بيفتح البرنامج أول مرة بيطلب كود تفعيل. من هنا تصدر الكود وتشوف الأجهزة المسجلة وتلغي جهاز من بعيد.</p>
     <label class="lbl" for="dev-code">كود الجهاز (زي ما هو في شاشة التفعيل)</label>
     <input id="dev-code" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX">
@@ -1642,7 +1638,17 @@ async function loadDevices(box, appId, cid, flash) {
       <input id="dev-verify" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="كود التفعيل">
       <button class="btn btn-sm" id="dev-verify-go" type="button">تفعيل</button>
     </div>
-    <div id="dev-msg"></div>
+    <div id="dev-msg"></div>`;
+  box.innerHTML = `
+    ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
+    <div class="kv">
+      ${kvRow('حالة الربط', 'مربوط')}
+      ${kvRow('الأجهزة المفعّلة', noDevReg ? 'لسه مفيش أجهزة مسجّلة' : ((limit == null || limit <= 0) ? String(used) : `${used} من ${limit}`))}
+      ${kvRow('المتاح من الحد', noDevReg ? ((limit == null || limit <= 0) ? 'مش محدد' : `الحد ${limit} — لسه مفيش استهلاك`) : ((limit == null || limit <= 0) ? 'مش محدد' : String(Math.max(0, limit - used))))}
+      ${kvRow('التطبيق', c.app_label || 'حضور وغياب')}
+    </div>
+    ${noDevReg ? '<p class="solo" style="background:#fff8e6;border:1px solid #efd9a3;border-radius:12px;padding:10px 12px">التطبيق لسه مش بيسجّل أجهزة على السيرفر، فمفيش أجهزة بتظهر هنا. تسجيل الأجهزة هييجي مع بناء التطبيق الجاي، وساعتها الأجهزة هتظهر في القسم ده لوحدها.</p>' : ''}
+    ${actBlock}
     <h2>حد الأجهزة</h2>
     <p class="solo">أقصى عدد أجهزة مفعلة للعميل ده. التغيير بيتحفظ على السيرفر ويسري على إصدار الأكواد الجديد.</p>
     <label class="lbl" for="dev-limit">الحد الأقصى (١ – ٥٠٠)</label>
@@ -1696,7 +1702,7 @@ async function loadDevices(box, appId, cid, flash) {
       const root2 = Array.isArray(res) ? (res[0] || {}) : (res || {});
       const got = devField(root2, ['code', 'activation_code', 'act_code', 'p_code']);
       out.innerHTML = got
-        ? `<div class="kv"><div class="kv-i"><b dir="ltr" style="font-size:20px;letter-spacing:1px">${esc(String(got))}</b><span>كود التفعيل — ابعته لصاحب الجهاز</span></div></div>${note}`
+        ? `<div class="kv"><div class="kv-i"><b dir="ltr" style="font-size:20px;letter-spacing:1px">${esc(String(got))}</b><span>كود من السيرفر — بيشتغل في النسخ اللي بتسأل السيرفر. لو التطبيق بيتحقق لوحده، الكود بيطلع من برنامج الأكواد.</span></div></div>${note}`
         : `<p class="solo">${esc(String(JSON.stringify(root2)).slice(0, 240))}</p>${note}`;
     } catch (e) {
       msg.innerHTML = `<div class="err">الإصدار مامشيش: ${issueErrMsg(e)}</div>`;
