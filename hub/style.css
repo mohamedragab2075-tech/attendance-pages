@@ -233,3 +233,8 @@ details.pblock[open]>summary.foldrow{border-bottom-left-radius:0;border-bottom-r
 .f-acts .fbtn:active{background:#eef2f7}
 .f-acts .fbtn-dl{border-color:#c9d7e8;background:#f4f8fd}
 .f-acts .fmsg{font-size:12px;color:var(--mute);min-height:1em}
+
+/* سطر آخر تحديث للبيانات */
+.dline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;font-size:12px;color:var(--mute)}
+.dline .drefresh{min-height:34px;padding:0 12px;font-size:12px;background:#fff;color:var(--ink);border:1px solid #d8dde4;border-radius:999px}
+.dline .drefresh:disabled{opacity:.55}

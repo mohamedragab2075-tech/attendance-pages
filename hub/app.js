@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ٤:٤١ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٤١ دقايق صباحًا (١٠ ديسمبر)';
+const BUILD_STAMP = '١٠ ديسمبر، ٥:٣٦ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٥ و٣٦ دقايق صباحًا (١٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -206,6 +206,9 @@ function paintBackups() {
 
 async function loadBackups() {
   const list = (D.clients || []).filter((c) => c.server_url);
+  if (!list.length) return;
+  const fresh = BKS_AT && (Date.now() - BKS_AT < CACHE_MS) && list.every((c) => BKS[c.id] && BKS[c.id].state !== 'loading');
+  if (fresh) { paintBackups(); return; }
   await Promise.all(list.map(async (c) => {
     const b = srvBase(c);
     try {
@@ -222,6 +225,8 @@ async function loadBackups() {
       BKS[c.id] = { state: 'fail', rows: [] };
     }
   }));
+  BKS_AT = Date.now();
+  cacheWrite();
   paintBackups();
 }
 
@@ -263,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.100';
+const HUB_VER = 'V.101';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -271,6 +276,37 @@ const D = {
 };
 let session = null;
 let LAST_PATH = '';
+
+/* ============ كاش الجلسة: يمنع إعادة سحب الجداول مع كل تحميل ============ */
+const CACHE_KEY = 'hubCacheV1';
+const CACHE_MS = 600000; /* ١٠ دقايق */
+let DATA_AT = 0;          /* وقت آخر قراءة حقيقية من الداتابيز */
+let BKS_AT = 0;           /* وقت آخر قراءة لقايمة النسخ */
+
+function cacheRead() {
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (!o || !o.t || !o.d) return null;
+    if (Date.now() - o.t > CACHE_MS) return null;
+    return o;
+  } catch (e) { return null; }
+}
+function cacheWrite() {
+  try {
+    const d = JSON.parse(JSON.stringify(D));
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), d: d, bks: BKS, bksAt: BKS_AT }));
+  } catch (e) {}
+}
+function cacheClear() {
+  try { sessionStorage.removeItem(CACHE_KEY); } catch (e) {}
+}
+function dataLine() {
+  if (!DATA_AT) return '';
+  const when = arClock(new Date(DATA_AT).toISOString());
+  return `<div class="dline"><span>آخر تحديث للبيانات ${esc(when)}</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
+}
 
 const bySort = (a, b) => (a.sort || 0) - (b.sort || 0);
 const groupBy = (arr, key) => arr.reduce((m, x) => ((m[x[key]] = m[x[key]] || []).push(x), m), {});
@@ -328,7 +364,7 @@ function header() {
 }
 
 function shell(inner) {
-  return `${header()}<main class="wrap">${editBar()}${inner}<p class="stamp">${esc(stampNow())} · ${esc(HUB_VER)}</p>${footer()}</main>`;
+  return `${header()}<main class="wrap">${dataLine()}${editBar()}${inner}<p class="stamp">${esc(stampNow())} · ${esc(HUB_VER)}</p>${footer()}</main>`;
 }
 
 function footer() {
@@ -409,6 +445,22 @@ function bind() {
   const cp = document.getElementById('chpw');
   if (cp) cp.onclick = () => go('#/password');
   bindChangePassword();
+  const drf = document.getElementById('datarefresh');
+  if (drf) drf.onclick = async () => {
+    drf.disabled = true;
+    drf.textContent = 'بيحدّث…';
+    try {
+      cacheClear();
+      BKS_AT = 0;
+      await loadAll();
+      DATA_AT = Date.now();
+      await loadServer();
+      await loadBackups();
+      render();
+    } catch (e) { showJsError(String((e && e.message) || e)); }
+    const again = document.getElementById('datarefresh');
+    if (again) { again.disabled = false; again.textContent = 'تحديث'; }
+  };
   const srf = document.getElementById('srvrefresh');
   if (srf) srf.onclick = async () => { srf.disabled = true; srf.textContent = 'بيفحص…'; try { await loadServer(); } catch (e) {} srf.disabled = false; srf.textContent = 'أعد الفحص'; };
   document.querySelectorAll('[data-copy]').forEach((b) => {
@@ -2421,13 +2473,24 @@ async function boot() {
   session = data.session || null;
   if (IS_RECOVERY && session) { renderSetPassword(); return; }
   if (session) {
-    try { await loadAll(); } catch (e) {
-      $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>`;
-      return;
+    const c = cacheRead();
+    if (c) {
+      /* نفس الجلسة ولسه في المدة: استخدم اللي معانا بدل ما نسحب ١٢ جدول تاني */
+      Object.assign(D, c.d || {});
+      DATA_AT = c.t;
+      LOADED = true;
+      if (c.bks) { Object.assign(BKS, c.bks); BKS_AT = c.bksAt || c.t; }
+    } else {
+      try { await loadAll(); } catch (e) {
+        $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>`;
+        return;
+      }
+      DATA_AT = Date.now();
+      cacheWrite();
     }
     loadServer();
     loadBackups();
-    setInterval(loadServer, 600000);
+    /* مفيش interval: الفحص بيحصل عند التحميل، وبعد كده بزر «تحديث» أو «أعد الفحص» */
   }
   render();
 
