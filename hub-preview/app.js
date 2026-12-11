@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١١ ديسمبر، ٣:٥٦ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٦ دقيقة صباحاً (١١ ديسمبر)';
+const BUILD_STAMP = '١١ ديسمبر، ٣:٥٨ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٨ دقيقة صباحاً (١١ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.105';
+const HUB_VER = 'V.106';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -964,14 +964,15 @@ const APPUP = { ok: false, tried: false, rows: {}, err: '' };
 const APPUP_BASE = 'https://hncgurjzsdaeobtdhoqg.supabase.co';
 const APPUP_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhuY2d1cmp6c2RhZW9idGRob3FnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2Nzk2NDYsImV4cCI6MjExMjI1NTY0Nn0.U47vQ3SZn-na6QSmKmbKxfIY-PDXCdTu5oxwv53zZFM';
 const APPUP_MAP = {
-  stock: ['stock-bundle', 'stock-bundle-desk'],
-  attend: ['attendance-palm-city', 'attendance-palm-city-desk'],
+  stock: { mobile: ['stock-bundle'], desk: ['stock-bundle-desk'] },
+  attend: { mobile: ['attendance-palm-city'], desk: ['attendance-palm-city-desk'] },
 };
+const isDeskPlat = (s) => /ويندوز|كمبيوتر|ويب|متصفح/.test(String(s || ''));
 
 async function loadAppup() {
   APPUP.tried = true;
   const ids = [];
-  Object.keys(APPUP_MAP).forEach((k) => APPUP_MAP[k].forEach((id) => { if (ids.indexOf(id) < 0) ids.push(id); }));
+  Object.keys(APPUP_MAP).forEach((k) => ['mobile', 'desk'].forEach((kind) => (APPUP_MAP[k][kind] || []).forEach((id) => { if (ids.indexOf(id) < 0) ids.push(id); })));
   try {
     // ممنوع أي باراميتر زيادة على PostgREST — أي باراميتر غريب بيتفسر كفلتر ويرجع 400
     const u = APPUP_BASE + '/rest/v1/appup?select=id,ver,apkvc&id=in.(' + ids.join(',') + ')';
@@ -986,13 +987,14 @@ async function loadAppup() {
   }
 }
 
-// رقم البرنامج في appup: أعلى إصدار بين صفوفه، وأي علامة عدم تأكد بترجع مع السبب
-function appupFor(f) {
-  const ids = APPUP_MAP[(f && f.program_id) || ''] || [];
-  if (!ids.length) return null;
+// رقم البرنامج في appup لكل نوع نسخة (موبايل/ديسك) — وأي علامة عدم تأكد بترجع مع السبب
+function appupPick(pid, kind) {
+  const m = APPUP_MAP[pid || ''];
+  if (!m) return null;
+  const ids = (kind === 'desk' ? m.desk : m.mobile) || [];
   const out = { ver: '', code: '', known: false, why: '' };
-  const rows = ids.map((id) => APPUP.rows[id]).filter(Boolean);
   if (!APPUP.ok) { out.why = 'مقدرتش أقرا appup دلوقتي — الرقم المعروض آخر رقم معروف'; return out; }
+  const rows = ids.map((id) => APPUP.rows[id]).filter(Boolean);
   if (!rows.length) { out.why = 'مفيش صف للبرنامج ده في appup — الرقم المعروض آخر رقم معروف'; return out; }
   let best = rows[0];
   rows.forEach((r) => { if (cmpVer(String(r.ver || '0'), String(best.ver || '0')) > 0) best = r; });
@@ -1003,168 +1005,8 @@ function appupFor(f) {
   return out;
 }
 
-// أسماء ملف التحديث المحتملة لكل عميل بالترتيب: عمود manifest، ثم اسم ملف الـAPK، ثم اسم البرنامج.
-function manNames(c) {
-  if (!c) return [];
-  const out = [];
-  if (c.manifest) out.push(String(c.manifest));
-  const apk = String(c.android_href || '').split('?')[0].split('/').pop() || '';
-  if (/\.apk$/i.test(apk)) out.push(apk.replace(/\.apk$/i, '.json'));
-  if (c.id) out.push('attendance-' + String(c.id) + '.json');
-  return out.filter((x, i) => out.indexOf(x) === i);
-}
-
-function distUrl(serverUrl, name) {
-  const base = String(serverUrl || '').replace(/\/+$/, '');
-  if (!base || !name) return '';
-  return base + '/storage/v1/object/public/app-dist/' + name;
-}
-
-// مانيفست نسخة الكمبيوتر بيتحط في bucket تاني (app-desktop)
-function deskUrl(serverUrl, name) {
-  const base = String(serverUrl || '').replace(/\/+$/, '');
-  if (!base || !name) return '';
-  return base + '/storage/v1/object/public/app-desktop/' + name;
-}
-
-function deskNames(c) {
-  const out = [];
-  if (c && c.desk_manifest) out.push(String(c.desk_manifest));
-  if (c && c.id) out.push('attendance-' + String(c.id) + '-desk.json');
-  return out.filter((x, i) => out.indexOf(x) === i);
-}
-
-async function loadManifests() {
-  const get = async (url) => {
-    if (!url) return null;
-    try {
-      const r = await fetch(url + '?cb=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return null;
-      return await r.json();
-    } catch (e) { return null; }
-  };
-  MAN.owner = await get(distUrl('https://jgrkewdoaihetmzihcbu.supabase.co', 'attendance.json'));
-  MAN.client = await get(distUrl('https://jgrkewdoaihetmzihcbu.supabase.co', 'attendance-client.json'));
-  MAN.err = MAN.owner ? '' : 'مقدرتش أقرا ملف التحديث دلوقتي — اللينكات دي احتياطية.';
-  MAN.byClient = {};
-  for (const c of (D.clients || [])) {
-    const names = manNames(c);
-    let man = null;
-    let name = '';
-    for (const n of names) {
-      const got = await get(distUrl(c.server_url, n));
-      if (got) { man = got; name = n; break; }
-    }
-    // مانيفست نسخة الكمبيوتر (لو الناشر عمله) — عشان كارت الكمبيوتر يقرا رقمه منه زي الأندرويد
-    let desk = null;
-    for (const dn of deskNames(c)) {
-      const got = await get(deskUrl(c.server_url, dn));
-      if (got) { desk = got; break; }
-    }
-    MAN.byClient[c.id] = { man, name, desk };
-  }
-}
-
-// إصدار المشروع بيتقرا من مانيفست الملف نفسه (مش من نص مكتوب في الداتا).
-function fileManUrl(href) {
-  const h = String(href || '').split('?')[0];
-  const m = h.match(/^(.*\/)([^\/]+)\.apk$/i);
-  return m ? m[1] + m[2] + '.json' : '';
-}
-
-async function loadProjectVersions() {
-  MAN.byFile = {}; MAN.fileDate = {};
-  const need = new Set((D.projects || []).filter((p) => p.app_id).map((p) => p.app_id));
-  if (!need.size) return;
-  const rows = (D.files || []).filter((f) => need.has(f.program_id));
-  await Promise.all(rows.map(async (f) => {
-    const u = fileManUrl(f.href);
-    if (!u) { MAN.byFile[f.id] = null; return; }
-    try {
-      const r = await fetch(u + '?cb=' + Date.now(), { cache: 'no-store' });
-      MAN.byFile[f.id] = r.ok ? await r.json() : null;
-    } catch (e) { MAN.byFile[f.id] = null; }
-    try {
-      const h = await fetch(String(f.href).split('?')[0], { method: 'HEAD', cache: 'no-store' });
-      const lm = h.headers.get('last-modified');
-      MAN.fileDate[f.id] = lm ? new Date(lm) : null;
-    } catch (e) { MAN.fileDate[f.id] = null; }
-  }));
-}
-
-function fmtVerDate(d) {
-  if (!d || isNaN(d.getTime())) return '';
-  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).formatToParts(d);
-  const g = (t) => (p.find((x) => x.type === t) || { value: '' }).value;
-  const day = parseInt(g('day'), 10);
-  const mon = parseInt(g('month'), 10) - 1;
-  const hr = parseInt(g('hour'), 10);
-  const mi = String(g('minute') || '').padStart(2, '0');
-  const ap = /p/i.test(g('dayPeriod') || '') ? 'م' : 'ص';
-  if (isNaN(day) || isNaN(mon) || isNaN(hr) || mon < 0) return '';
-  return `${ar(day)} ${MONTHS[mon]} ${ar(hr)}:${ar(mi)} ${ap}`;
-}
-
-// صفوف الإصدار للمشروع: أندرويد من المانيفست، وويندوز من صف الملف.
-function projVer(p) {
-  if (!p || !p.app_id) return null;
-  const rows = (D.files || []).filter((f) => f.program_id === p.app_id);
-  const ands = rows.filter((f) => /أندرويد/.test(String(f.platform || '')));
-  // ممكن يكون فيه أكتر من صف أندرويد (لينك مباشر ولينك قصير)، فبنختار اللي ليه مانيفست فعلي
-  const and = ands.find((f) => MAN.byFile[f.id]) || ands.find((f) => fileManUrl(f.href)) || ands[0] || null;
-  const win = rows.find((f) => /ويندوز/.test(String(f.platform || '')));
-  if (!and && !win) return null;
-  return { and: and || null, win: win || null, man: and ? (MAN.byFile[and.id] || null) : null, winVer: win ? latVer(String(win.ver || '').trim()) : '' };
-}
-
-function projVerLine(p) {
-  const v = projVer(p);
-  if (!v) return '';
-  if (v.and && !v.man) return '<span class="vermiss">مقدرتش أقرا ملف الإصدار دلوقتي</span>';
-  const out = [];
-  if (v.man) {
-    const ver = latVer(manVersion(v.man));
-    const code = manCode(v.man);
-    const kb = v.man.size ? Math.round(Number(v.man.size) / 1024) : 0;
-    const dt = fmtVerDate(MAN.fileDate[v.and.id]);
-    out.push(`الأندرويد <b>${esc(ver)}</b>${code ? ' · vc' + esc(code) : ''}${kb ? ' · ' + ar(kb) + ' كيلو' : ''}${dt ? ' · نزل ' + dt : ''}`);
-  }
-  if (v.winVer) out.push(`الويندوز <b>${esc(v.winVer)}</b>`);
-  return out.join(' — ');
-}
-
-// مطابقة سجل برنامج بمانيفست: الأولوية لصاحب العميل، وإلا مطابقة اسم ملف الـAPK الفعلي من المانيفستات المحمّلة.
-const normUrl = (u) => String(u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
-
-function manFor(href, platform, cid) {
-  if (cid && MAN.byClient[cid] && MAN.byClient[cid].man) return MAN.byClient[cid].man;
-  const h = String(href || '').toLowerCase();
-  if (!h) return null;
-  const all = [MAN.owner, MAN.client]
-    .concat(Object.keys(MAN.byClient || {}).map((k) => MAN.byClient[k].man))
-    .concat(Object.keys(MAN.byClient || {}).map((k) => MAN.byClient[k].desk))
-    .filter(Boolean);
-  const hn = normUrl(href);
-  for (const m of all) {
-    const a = String(m.apk_url || m.url || '').split('?')[0].toLowerCase();
-    const base = a.split('/').pop();
-    if (base && h.indexOf(base) >= 0) return m;
-    // نسخة الكمبيوتر بتتحط على جذر موقع، فاسم الملف فاضي — بنقارن اللينك نفسه
-    if (hn && normUrl(a) && normUrl(a) === hn) return m;
-  }
-  return null;
-}
-
-function manVersion(m) {
-  if (!m) return '';
-  // للعرض بس: أي لاحقة بعد شرطة في اسم الإصدار بتتشال (1.7.60-palmcity → 1.7.60)
-  return String(m.versionName || m.ver || '').split('-')[0].trim();
-}
-
-function manCode(m) {
-  if (!m) return '';
-  const v = m.versionCode != null ? m.versionCode : m.apkvc;
-  return v == null ? '' : String(v);
+function appupFor(f) {
+  return appupPick((f && f.program_id) || '', isDeskPlat(f && f.platform) ? 'desk' : 'mobile');
 }
 
 function manHref(m, fallback) {
@@ -1323,10 +1165,14 @@ function viewClient(appId, cid) {
   if (!p || !c) return `<div class="empty">العميل مش موجود</div>${backBtn('#/apps')}`;
   const fromAll = LAST_PATH === '#/clients';
   const cm = MAN.byClient[c.id] || {};
-  const v = cm.man ? latVer(manVersion(cm.man)) : '';
-  const vc = cm.man ? manCode(cm.man) : '';
-  const dv = deskVer(p);
-  const vt = v ? `الموبايل ${esc(v)}${vc ? ' · vc' + esc(vc) : ''}${dv ? ` — الكمبيوتر ${esc(dv)}` : ''}` : (dv ? `الكمبيوتر ${esc(dv)}` : 'مش قادر أقرا ملف الإصدار دلوقتي');
+  // الأرقام من appup الأول (المصدر الرسمي)، والمانيفست/صف الملفات احتياطي بعلامة عدم تأكد
+  const apM = appupPick(p.app_id, 'mobile');
+  const apD = appupPick(p.app_id, 'desk');
+  const mv = (apM && apM.known) ? apM.ver : (cm.man ? latVer(manVersion(cm.man)) : '');
+  const vc = (apM && apM.known) ? apM.code : (cm.man ? manCode(cm.man) : '');
+  const dv = (apD && apD.known) ? apD.ver : deskVer(p);
+  const qv = ((apM && !apM.known) || (apD && !apD.known)) ? ` <span class="verq" title="${esc((apM && !apM.known ? apM.why : (apD && apD.why)) || 'الرقم مش متأكد')}">؟</span>` : '';
+  const vt = (mv || dv) ? `${mv ? `الموبايل ${esc(mv)}${vc ? ' · vc' + esc(vc) : ''}` : ''}${mv && dv ? ' — ' : ''}${dv ? `الكمبيوتر ${esc(dv)}` : ''}${qv}` : 'مش قادر أقرا ملف الإصدار دلوقتي';
   return `${backBtn(fromAll ? '#/clients' : `#/apps/${encodeURIComponent(appId)}/clients`, fromAll ? 'العملاء والسيرفرات' : 'مشاريع العملاء')}
   <h1>${esc(c.icon || '🏢')} ${esc(c.name)}</h1>
   <p class="sub">${esc(p.name)}</p>
