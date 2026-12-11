@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١١ ديسمبر، ٣:٤٠ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٠ دقيقة صباحاً (١١ ديسمبر)';
+const BUILD_STAMP = '١١ ديسمبر، ٣:٥٦ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٦ دقيقة صباحاً (١١ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.104';
+const HUB_VER = 'V.105';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1867,6 +1867,14 @@ function issueErrMsg(e) {
   return txt + (raw ? ' <span class="solo">(' + esc(raw) + ')</span>' : '');
 }
 
+// اسم التطبيق في قسم الترخيص: نص العميل لو متسجل، وإلا اسم برنامجه هو حسب app_key
+// (مهم: ممنوع نرجع لاسم برنامج تاني — كان بيرجّع «حضور وغياب» لعميل الرصيد)
+const APP_LABELS = { fingerprint: 'حضور وغياب', stock: 'رصيد المخازن', aida: 'برنامج عملاء أستاذة عايدة' };
+function appLabel(c) {
+  const k = String((c && c.app_key) || 'fingerprint').toLowerCase();
+  return (c && c.app_label) || APP_LABELS[k] || 'التطبيق';
+}
+
 async function loadDevices(box, appId, cid, flash) {
   const p = programsById()[appId];
   const c = clientsById()[cid];
@@ -1955,7 +1963,7 @@ async function loadDevices(box, appId, cid, flash) {
       ${kvRow('حالة الربط', 'مربوط')}
       ${kvRow('الأجهزة المفعّلة', (limit == null || limit <= 0) ? String(used) : `${used} من ${limit}`)}
       ${kvRow('المتاح من الحد', (limit == null || limit <= 0) ? 'مش محدد' : String(Math.max(0, limit - used)))}
-      ${kvRow('التطبيق', c.app_label || 'حضور وغياب')}
+      ${kvRow('التطبيق', appLabel(c))}
     </div>
     ${actBlock}
     <h2>حد الأجهزة</h2>
