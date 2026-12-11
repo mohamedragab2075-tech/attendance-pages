@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١١ ديسمبر، ٤:١١ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و١١ دقايق صباحًا (١١ ديسمبر)';
+const BUILD_STAMP = '١١ ديسمبر، ٣:٥٦ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٦ دقيقة صباحاً (١١ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.201 · معاينة';
+const HUB_VER = 'V.105';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -924,7 +924,7 @@ function viewApps() {
     ${D.programs.map((p) => {
       const fs = files[p.id] || [];
       const vers = [...new Set(fs.map((f) => latVer(f.ver)).filter(Boolean))];
-      const sub = vers.length ? `الإصدار ${vers.join(' · ')}` : 'مفيش ملفات مسجلة';
+      const sub = vers.length ? `الإصدار \u2066${vers.join(' · ')}\u2069` : 'مفيش ملفات مسجلة';
       return `<a class="folder" href="#/apps/${encodeURIComponent(p.id)}">
         <span class="ic">${esc(p.icon || '🧩')}</span>
         <span class="folder-tx"><b>${esc(p.name)}</b><small>${esc(sub)}</small></span>
@@ -1954,10 +1954,9 @@ async function loadDevices(box, appId, cid, flash) {
     <label class="lbl" for="dev-verify">عندك كود تفعيل جاهز؟ الصقه هنا لتفعيل الجهاز اللي فوق</label>
     <div class="dev-form">
       <input id="dev-verify" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="كود التفعيل">
-      <button class="btn-cam" id="dev-cam" type="button" title="صوّر كود التفعيل بالكاميرا" aria-label="صوّر كود التفعيل بالكاميرا"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 8.5h3l1.4-2.2h7.2L17 8.5h3a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="14" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
       <button class="btn btn-sm" id="dev-verify-go" type="button">تفعيل</button>
     </div>
-    <div id="dev-msg"></div>${camModalHtml()}`;
+    <div id="dev-msg"></div>`;
   box.innerHTML = `
     ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
     <div class="kv">
@@ -1989,8 +1988,6 @@ async function loadDevices(box, appId, cid, flash) {
   if (codeIn) codeIn.oninput = () => { codeIn.value = fmt(codeIn.value); };
   const verifyIn = box.querySelector('#dev-verify');
   if (verifyIn) verifyIn.oninput = () => { const pos = verifyIn.selectionStart; verifyIn.value = normCode(verifyIn.value); try { verifyIn.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } };
-  const camBtn = box.querySelector('#dev-cam');
-  if (camBtn) camBtn.onclick = () => camOpen(box, verifyIn);
   const issueBtn = box.querySelector('#dev-issue');
   if (issueBtn) issueBtn.onclick = async () => {
     const dev = norm(codeIn.value);
@@ -2574,126 +2571,6 @@ function showJsError(txt) {
 }
 window.addEventListener('error', (e) => showJsError((e && e.message) || ''));
 window.addEventListener('unhandledrejection', (e) => showJsError(((e && e.reason && (e.reason.message || e.reason)) || '')));
-
-
-/* ===== كاميرا قراءة كود التفعيل (نسخة معاينة) ===== */
-function camModalHtml() {
-  return `
-  <div id="cam-modal" class="cam-modal" hidden>
-    <div class="cam-top">
-      <b>صوّر كود التفعيل</b>
-      <button class="cam-x" id="cam-close" type="button">إغلاق</button>
-    </div>
-    <div class="cam-stage">
-      <video id="cam-video" playsinline muted autoplay></video>
-      <div class="cam-frame"><i></i><i></i><i></i><i></i></div>
-      <div id="cam-note" class="cam-note" hidden></div>
-    </div>
-    <div id="cam-status" class="cam-status">وجّه الكود جوه الإطار وخليه واضح</div>
-    <div class="cam-actions">
-      <button class="btn" id="cam-shot" type="button">صوّر واقرا</button>
-    </div>
-  </div>`;
-}
-
-const CAM = { stream: null, busy: false, worker: null };
-
-function camPick(text) {
-  const words = String(text || '').toUpperCase().replace(/[^0-9A-Z\n]/g, ' ').split(/\s+/).filter(Boolean);
-  let best = '';
-  words.forEach((w) => { if (w.length >= 8 && w.length <= 12 && w.length > best.length) best = w; });
-  if (!best) {
-    const joined = words.join('');
-    if (joined.length >= 8 && joined.length <= 12) best = joined;
-  }
-  return best;
-}
-
-async function camOcr(canvas) {
-  if (!window.Tesseract) {
-    await new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-      s.onload = res;
-      s.onerror = () => rej(new Error('مكتبة القراءة مش اتحمّلت'));
-      document.head.appendChild(s);
-    });
-  }
-  if (!CAM.worker) {
-    CAM.worker = await window.Tesseract.createWorker('eng');
-    await CAM.worker.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-' });
-  }
-  const r = await CAM.worker.recognize(canvas);
-  return (r && r.data && r.data.text) || '';
-}
-
-function camStop() {
-  try { (CAM.stream || []).getTracks ? CAM.stream.getTracks().forEach((t) => t.stop()) : null; } catch (e) { /* ignore */ }
-  CAM.stream = null;
-}
-
-function camClose(box) {
-  const m = box.querySelector('#cam-modal');
-  const v = box.querySelector('#cam-video');
-  camStop();
-  if (v) { try { v.srcObject = null; } catch (e) { /* ignore */ } }
-  if (m) m.hidden = true;
-}
-
-async function camOpen(box, input) {
-  const m = box.querySelector('#cam-modal');
-  const v = box.querySelector('#cam-video');
-  const st = box.querySelector('#cam-status');
-  const note = box.querySelector('#cam-note');
-  const shot = box.querySelector('#cam-shot');
-  if (!m) return;
-  m.hidden = false;
-  box.querySelector('#cam-close').onclick = () => camClose(box);
-  st.textContent = 'بنفتح الكاميرا…';
-  shot.disabled = true;
-  try {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera');
-    CAM.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-    v.srcObject = CAM.stream;
-    await v.play().catch(() => {});
-    note.hidden = true;
-    shot.disabled = false;
-    st.textContent = 'وجّه الكود جوه الإطار وخليه واضح';
-  } catch (e) {
-    note.hidden = false;
-    note.textContent = 'الكاميرا مش متاحة في المتصفح ده — اكتب الكود بإيدك.';
-    st.textContent = 'مفيش كاميرا متاحة';
-  }
-  shot.onclick = async () => {
-    if (CAM.busy) return;
-    CAM.busy = true;
-    shot.disabled = true;
-    st.textContent = 'بيقرا الكود…';
-    try {
-      const w = v.videoWidth || 0;
-      const h = v.videoHeight || 0;
-      if (!w || !h) throw new Error('not ready');
-      const fw = Math.round(w * 0.8);
-      const fh = Math.round(h * 0.22);
-      const cv = document.createElement('canvas');
-      cv.width = Math.min(720, fw);
-      cv.height = Math.round(cv.width * fh / fw);
-      const g = cv.getContext('2d');
-      g.drawImage(v, Math.round((w - fw) / 2), Math.round((h - fh) / 2), fw, fh, 0, 0, cv.width, cv.height);
-      const txt = await camOcr(cv);
-      const code = camPick(txt);
-      if (!code) throw new Error('no read');
-      if (input) { input.value = code; input.dispatchEvent(new Event('input')); }
-      st.innerHTML = 'اتقرا: <b dir="ltr">' + esc(code) + '</b> — راجعه وبعدين دوس تفعيل';
-      shot.textContent = 'صوّر تاني';
-    } catch (e) {
-      st.textContent = 'مقدرتش أقرا الكود — قرّب الكاميرا أو اكتبه بإيدك.';
-    } finally {
-      CAM.busy = false;
-      shot.disabled = false;
-    }
-  };
-}
 
 async function boot() {
   const bad = urlAuthError();
