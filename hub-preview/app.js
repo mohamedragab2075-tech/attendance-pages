@@ -973,7 +973,8 @@ async function loadAppup() {
   const ids = [];
   Object.keys(APPUP_MAP).forEach((k) => APPUP_MAP[k].forEach((id) => { if (ids.indexOf(id) < 0) ids.push(id); }));
   try {
-    const u = APPUP_BASE + '/rest/v1/appup?select=id,ver,apkvc&id=in.(' + ids.join(',') + ')&cb=' + Date.now();
+    // ممنوع أي باراميتر زيادة على PostgREST — أي باراميتر غريب بيتفسر كفلتر ويرجع 400
+    const u = APPUP_BASE + '/rest/v1/appup?select=id,ver,apkvc&id=in.(' + ids.join(',') + ')';
     const r = await fetch(u, { cache: 'no-store', headers: { apikey: APPUP_KEY, Authorization: 'Bearer ' + APPUP_KEY } });
     if (!r.ok) throw new Error('http ' + r.status);
     const rows = await r.json();
