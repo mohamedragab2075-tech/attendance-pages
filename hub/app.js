@@ -924,7 +924,7 @@ function viewApps() {
     ${D.programs.map((p) => {
       const fs = files[p.id] || [];
       const vers = [...new Set(fs.map((f) => latVer(f.ver)).filter(Boolean))];
-      const sub = vers.length ? `الإصدار ${vers.join(' · ')}` : 'مفيش ملفات مسجلة';
+      const sub = vers.length ? `الإصدار \u2066${vers.join(' · ')}\u2069` : 'مفيش ملفات مسجلة';
       return `<a class="folder" href="#/apps/${encodeURIComponent(p.id)}">
         <span class="ic">${esc(p.icon || '🧩')}</span>
         <span class="folder-tx"><b>${esc(p.name)}</b><small>${esc(sub)}</small></span>
@@ -1932,7 +1932,7 @@ async function loadDevices(box, appId, cid, flash) {
         <button class="btn-ghost" type="button" data-dev="${esc(code)}" data-rev="${rev ? '0' : '1'}">${rev ? 'إرجاع' : 'إلغاء'}</button>
         <button class="btn-ghost" type="button" data-mine="${esc(code)}">${mine ? 'شيل علامة جهازي' : 'ده جهازي'}</button>
         <button class="btn-ghost" type="button" data-devname="${esc(code)}" data-curname="${esc(custom || '')}">تسمية</button>
-        <span style="display:inline-block"><button class="btn-ghost" type="button" data-del="${esc(code)}">إزالة من القائمة</button><span style="display:block;font-size:11px;line-height:1.35;margin-top:4px;color:#9aa3b2;opacity:.9">مش بتمنع الدخول — للإلغاء استخدم إلغاء</span></span>
+        <button class="btn-ghost" type="button" data-del="${esc(code)}">امسح</button>
       </div>
     </div>`;
   }).join('') : '<div class="empty">مفيش أجهزة مسجلة</div>';
@@ -2133,7 +2133,7 @@ async function loadDevices(box, appId, cid, flash) {
       if (b.getAttribute('data-armed') !== '1') {
         b.setAttribute('data-armed', '1');
         b.textContent = 'متأكد؟ امسح';
-        setTimeout(() => { if (b.getAttribute('data-armed') === '1') { b.removeAttribute('data-armed'); b.textContent = 'إزالة من القائمة'; } }, 4000);
+        setTimeout(() => { if (b.getAttribute('data-armed') === '1') { b.removeAttribute('data-armed'); b.textContent = 'امسح'; } }, 4000);
         return;
       }
       b.disabled = true; b.textContent = 'بيمسح…';
@@ -2142,7 +2142,7 @@ async function loadDevices(box, appId, cid, flash) {
         await loadDevices(box, appId, cid, 'اتمسح الجهاز');
       } catch (e) {
         msg.innerHTML = `<div class="err">المسح مامشيش: ${esc(safeErr(e))}</div>`;
-        b.disabled = false; b.textContent = 'إزالة من القائمة'; b.removeAttribute('data-armed');
+        b.disabled = false; b.textContent = 'امسح'; b.removeAttribute('data-armed');
       }
     };
   });
