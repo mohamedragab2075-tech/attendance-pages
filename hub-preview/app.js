@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٠ ديسمبر، ١٠:٠٤ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٠ و٤ دقايق مساءً (١٠ ديسمبر)';
+const BUILD_STAMP = '١١ ديسمبر، ٣:٤٠ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٤٠ دقيقة صباحاً (١١ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.103';
+const HUB_VER = 'V.104';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -336,6 +336,7 @@ async function loadAll() {
     D.changelog = (lg.error ? [] : (lg.data || [])).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
   } catch (e) { D.changelog = []; }
   await loadManifests();
+  await loadAppup();
   await loadProjectVersions();
   const meta = await sb.from('hub_meta').select('*');
   if (meta.error) throw new Error(`hub_meta: ${meta.error.message}`);
@@ -956,6 +957,51 @@ function folder(href, icon, title, sub) {
 const MAN = { owner: null, client: null, err: '', byClient: {}, byFile: {}, fileDate: {} };
 const APP_DIST = 'https://jgrkewdoaihetmzihcbu.supabase.co/storage/v1/object/public/app-dist/';
 
+/* ===== appup: المصدر الرسمي لأرقام إصدارات برامج بالم سيتي =====
+   بنقرا الجدول من مشروع العميل نفسه. لو القراءة فشلت بنعرض آخر رقم معروف
+   وعلامة صغيرة (؟) بتقول إن الرقم مش متأكد — مفيش رقم قديم بيتعرض بصمت. */
+const APPUP = { ok: false, tried: false, rows: {}, err: '' };
+const APPUP_BASE = 'https://hncgurjzsdaeobtdhoqg.supabase.co';
+const APPUP_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhuY2d1cmp6c2RhZW9idGRob3FnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2Nzk2NDYsImV4cCI6MjExMjI1NTY0Nn0.U47vQ3SZn-na6QSmKmbKxfIY-PDXCdTu5oxwv53zZFM';
+const APPUP_MAP = {
+  stock: ['stock-bundle', 'stock-bundle-desk'],
+  attend: ['attendance-palm-city', 'attendance-palm-city-desk'],
+};
+
+async function loadAppup() {
+  APPUP.tried = true;
+  const ids = [];
+  Object.keys(APPUP_MAP).forEach((k) => APPUP_MAP[k].forEach((id) => { if (ids.indexOf(id) < 0) ids.push(id); }));
+  try {
+    const u = APPUP_BASE + '/rest/v1/appup?select=id,ver,apkvc&id=in.(' + ids.join(',') + ')&cb=' + Date.now();
+    const r = await fetch(u, { cache: 'no-store', headers: { apikey: APPUP_KEY, Authorization: 'Bearer ' + APPUP_KEY } });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const rows = await r.json();
+    const map = {};
+    (rows || []).forEach((x) => { if (x && x.id) map[x.id] = x; });
+    APPUP.rows = map; APPUP.ok = true; APPUP.err = '';
+  } catch (e) {
+    APPUP.ok = false; APPUP.err = String((e && e.message) || e);
+  }
+}
+
+// رقم البرنامج في appup: أعلى إصدار بين صفوفه، وأي علامة عدم تأكد بترجع مع السبب
+function appupFor(f) {
+  const ids = APPUP_MAP[(f && f.program_id) || ''] || [];
+  if (!ids.length) return null;
+  const out = { ver: '', code: '', known: false, why: '' };
+  const rows = ids.map((id) => APPUP.rows[id]).filter(Boolean);
+  if (!APPUP.ok) { out.why = 'مقدرتش أقرا appup دلوقتي — الرقم المعروض آخر رقم معروف'; return out; }
+  if (!rows.length) { out.why = 'مفيش صف للبرنامج ده في appup — الرقم المعروض آخر رقم معروف'; return out; }
+  let best = rows[0];
+  rows.forEach((r) => { if (cmpVer(String(r.ver || '0'), String(best.ver || '0')) > 0) best = r; });
+  out.ver = latVer(String(best.ver || ''));
+  out.code = best.apkvc == null ? '' : String(best.apkvc);
+  out.known = !!out.ver;
+  if (!out.known) out.why = 'صف appup مفيهوش رقم إصدار';
+  return out;
+}
+
 // أسماء ملف التحديث المحتملة لكل عميل بالترتيب: عمود manifest، ثم اسم ملف الـAPK، ثم اسم البرنامج.
 function manNames(c) {
   if (!c) return [];
@@ -1151,16 +1197,30 @@ function shortFor(url) {
 function fileRow(f) {
   const m = manFor(f.href, f.platform);
   const href = normShort(f.short_href) || manHref(m, f.href);
-  const ver = latVer(manVersion(m) || f.ver || '');
-  const code = manCode(m);
+  let ver = latVer(manVersion(m) || f.ver || '');
+  let code = manCode(m);
+  let unsure = '';
+  const ap = appupFor(f);
+  if (ap) {
+    if (ap.known) {
+      const mv = latVer(manVersion(m) || '');
+      // لو المانيفست أحدث من appup بنعرض الأحدث ونعلّمه كغير مؤكد بدل ما نعرض رقم قديم
+      if (mv && cmpVer(mv, ap.ver) > 0) { ver = mv; unsure = `appup بيقول ${ap.ver} والمانيفست بيقول ${mv} — الرقم المعروض هو الأحدث`; }
+      else ver = ap.ver;
+      if (ap.code) code = ap.code;
+    } else if (ver) {
+      unsure = ap.why || 'الرقم مش متأكد';
+    }
+  }
   const isApk = /\.apk(\?|$)/i.test(href);
   const isDl = isApk || /[?&]download=/i.test(href);
   const icon = isDl ? '⬇️' : '↗️';
   const tgt = isDl ? '' : ' target="_blank" rel="noopener"';
-  const small = m ? `${code ? 'vc' + esc(code) + ' · ' : ''}${esc(f.meta || '')}` : esc(f.meta || '');
+  const small = (code || f.meta) ? `${code ? 'vc' + esc(code) + (f.meta ? ' · ' : '') : ''}${esc(f.meta || '')}` : '';
+  const q = unsure ? ` <span class="verq" title="${esc(unsure)}">؟</span>` : '';
   return `<a class="dl" href="${esc(href)}"${tgt}>
     <span class="ic">${icon}</span>
-    <span class="dl-tx"><b>${esc(f.platform)}${ver ? ' — الإصدار ' + esc(ver) : ''}</b><small>${small}</small></span>
+    <span class="dl-tx"><b>${esc(f.platform)}${ver ? ' — الإصدار ' + esc(ver) + q : ''}</b><small>${small}</small></span>
     <span class="chev">›</span></a>`;
 }
 
@@ -1242,7 +1302,8 @@ function deskVer(p) {
   const rows = (D.files || []).filter((f) => f.program_id === pid);
   const d = rows.find((f) => /متصفح/.test(String(f.platform || '')))
     || rows.find((f) => /ويندوز/.test(String(f.platform || '')))
-    || rows.find((f) => /ويب/.test(String(f.platform || '')));
+    || rows.find((f) => /ويب/.test(String(f.platform || '')))
+    || rows.find((f) => /كمبيوتر/.test(String(f.platform || '')));
   return d ? latVer(String(d.ver || '').trim()) : '';
 }
 
@@ -2516,6 +2577,9 @@ async function boot() {
       DATA_AT = c.t;
       LOADED = true;
       if (c.bks) { Object.assign(BKS, c.bks); BKS_AT = c.bksAt || c.t; }
+      // الأرقام بتتقرا من المانيفستات وappup كل مرة — الكاش للبيانات بس
+      await loadManifests();
+      await loadAppup();
     } else {
       try { await loadAll(); } catch (e) {
         $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>`;
