@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١١ ديسمبر، ٤:٠٩ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٩ دقايق صباحًا (١١ ديسمبر)';
+const BUILD_STAMP = '١١ ديسمبر، ٤:١١ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و١١ دقايق صباحًا (١١ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -2685,7 +2685,7 @@ async function camOpen(box, input) {
       if (!code) throw new Error('no read');
       if (input) { input.value = code; input.dispatchEvent(new Event('input')); }
       st.innerHTML = 'اتقرا: <b dir="ltr">' + esc(code) + '</b> — راجعه وبعدين دوس تفعيل';
-      setTimeout(() => camClose(box), 1400);
+      shot.textContent = 'صوّر تاني';
     } catch (e) {
       st.textContent = 'مقدرتش أقرا الكود — قرّب الكاميرا أو اكتبه بإيدك.';
     } finally {
