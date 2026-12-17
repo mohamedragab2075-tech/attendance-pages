@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٨ ديسمبر، ١٢:٥٥ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٥٥ دقيقة صباحاً (١٨ ديسمبر)';
+const BUILD_STAMP = '١٨ ديسمبر، ١٢:٤٥ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٤٥ دقيقة صباحاً (١٨ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -923,8 +923,17 @@ function viewApps() {
   <div class="folders">
     ${D.programs.map((p) => {
       const fs = files[p.id] || [];
-      const vers = [...new Set(fs.map((f) => fileVerInfo(f).ver).filter(Boolean))];
-      const sub = vers.length ? `الإصدار \u2066${vers.join(' · ')}\u2069` : 'مفيش ملفات مسجلة';
+      const seen = {};
+      fs.forEach((f) => {
+        const v = fileVerInfo(f).ver;
+        if (!v) return;
+        const pl = String(f.platform || '');
+        const key = /أندرويد|جوال|موبايل/.test(pl) ? 'أندرويد' : /ويندوز|كمبيوتر|متصفح|ويب/.test(pl) ? 'ويندوز' : pl;
+        if (!seen[key]) seen[key] = v;
+      });
+      const keys = Object.keys(seen);
+      const vals = [...new Set(keys.map((k) => seen[k]))];
+      const sub = keys.length ? (vals.length === 1 ? `الإصدار \u2066${vals[0]}\u2069` : keys.map((k) => `${k} \u2066${seen[k]}\u2069`).join(' · ')) : 'مفيش ملفات مسجلة';
       return `<a class="folder" href="#/apps/${encodeURIComponent(p.id)}">
         <span class="ic">${esc(p.icon || '🧩')}</span>
         <span class="folder-tx"><b>${esc(p.name)}</b><small>${esc(sub)}</small></span>
@@ -1013,15 +1022,12 @@ function fileVerInfo(f) {
   let code = manCode(m);
   let unsure = '';
   const ap = f ? appupFor(f) : null;
-  if (ap) {
-    if (ap.known) {
-      const mv = latVer(manVersion(m) || '');
-      if (mv && cmpVer(mv, ap.ver) > 0) { ver = mv; unsure = `appup بيقول ${ap.ver} والمانيفست بيقول ${mv} — المعروض هو الأحدث`; }
-      else ver = ap.ver;
-      if (ap.code) code = ap.code;
-    } else if (ver) {
-      unsure = ap.why || 'الرقم مش متأكد';
-    }
+  if (ap && ap.known) {
+    // appup هو المصدر الرسمي: رقمه هو المعروض، ومفيش مقارنة ولا علامة شك
+    ver = ap.ver;
+    if (ap.code) code = ap.code;
+  } else if (ap && ver) {
+    unsure = ap.why || 'الرقم مش متأكد';
   }
   return { ver, code, unsure, man: m };
 }
