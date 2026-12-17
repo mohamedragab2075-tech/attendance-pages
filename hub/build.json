@@ -1,0 +1,47 @@
+{
+ "version": "V.106",
+ "built_at": "2026-12-18T00:45:00+02:00",
+ "note": "hub page build",
+ "files": {
+  "index.html": {
+   "size": 904,
+   "sha256": "6e49e91a9b5a106348f9ef4cca714b6999a53dd667295ab929eba7e5cc0c9d51"
+  },
+  "app.js": {
+   "size": 150557,
+   "sha256": "b2f25a5b73ee886a0c9e04f4491fd1e814773cbcfe8732076cfefacb45b6e6cf"
+  },
+  "style.css": {
+   "size": 15427,
+   "sha256": "17b2500739c581979afc89b50fc04249610a35013a3d014d0c4cb094fced6f25"
+  },
+  "config.js": {
+   "size": 298,
+   "sha256": "48a52d2bd7b8e4ddb7ea43c1a3182f9d05261f7037456a4cdc6bf28a390d8768"
+  },
+  "sw.js": {
+   "size": 1284,
+   "sha256": "acea4b5bb6f6fce2aa47f3dfc586d9465f90926af207b5bd23c0fdae964014be"
+  },
+  "manifest.webmanifest": {
+   "size": 821,
+   "sha256": "c2ae648310e0303e89f6f7cd1e48e9bdf0d5862a57d41968e8e3412e944f3031"
+  },
+  "icon-192.png": {
+   "size": 9484,
+   "sha256": "6dad75e523dcc218305be0973bb952a7ec8016a0beff9427a946c76f58bfa1a0"
+  },
+  "icon-512.png": {
+   "size": 25017,
+   "sha256": "52db9b3db1abd138c4fff8a23409a9e9ef5c61a99659430a587c8c59773e32ec"
+  },
+  "icon-maskable-512.png": {
+   "size": 16045,
+   "sha256": "85d6d950fd8f6c92a5af7f797f7f7d0a25ac0d4abd6e099cb2c29dc719c9fc84"
+  },
+  "apple-touch-icon-180.png": {
+   "size": 6800,
+   "sha256": "d786ac8c1d0cdf4193bf6b5c2e9b5870cb5dfdd6fa5ac26da76340cd77337737"
+  }
+ }
+}
