@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١١ ديسمبر، ٣:٥٦ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٥٦ دقيقة صباحاً (١١ ديسمبر)';
+const BUILD_STAMP = '١٨ ديسمبر، ١٢:٥٥ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٥٥ دقيقة صباحاً (١٨ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.105';
+const HUB_VER = 'V.106';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -923,7 +923,7 @@ function viewApps() {
   <div class="folders">
     ${D.programs.map((p) => {
       const fs = files[p.id] || [];
-      const vers = [...new Set(fs.map((f) => latVer(f.ver)).filter(Boolean))];
+      const vers = [...new Set(fs.map((f) => fileVerInfo(f).ver).filter(Boolean))];
       const sub = vers.length ? `الإصدار \u2066${vers.join(' · ')}\u2069` : 'مفيش ملفات مسجلة';
       return `<a class="folder" href="#/apps/${encodeURIComponent(p.id)}">
         <span class="ic">${esc(p.icon || '🧩')}</span>
@@ -1001,6 +1001,29 @@ function appupFor(f) {
   out.known = !!out.ver;
   if (!out.known) out.why = 'صف appup مفيهوش رقم إصدار';
   return out;
+}
+
+
+/* ===== مصدر واحد لرقم الإصدار =====
+   الترتيب: appup على سيرفر بالم سيتي (المصدر الرسمي) ← ملف الإصدار المنشور جنب الـAPK ←
+   آخر رقم مسجل في الصفحة. كل مكان في الصفحة بياخد الرقم من هنا، فمفيش رقمين مختلفين لنفس الملف. */
+function fileVerInfo(f) {
+  const m = f ? manFor(f.href, f.platform) : null;
+  let ver = latVer(manVersion(m) || (f && f.ver) || '');
+  let code = manCode(m);
+  let unsure = '';
+  const ap = f ? appupFor(f) : null;
+  if (ap) {
+    if (ap.known) {
+      const mv = latVer(manVersion(m) || '');
+      if (mv && cmpVer(mv, ap.ver) > 0) { ver = mv; unsure = `appup بيقول ${ap.ver} والمانيفست بيقول ${mv} — المعروض هو الأحدث`; }
+      else ver = ap.ver;
+      if (ap.code) code = ap.code;
+    } else if (ver) {
+      unsure = ap.why || 'الرقم مش متأكد';
+    }
+  }
+  return { ver, code, unsure, man: m };
 }
 
 // أسماء ملف التحديث المحتملة لكل عميل بالترتيب: عمود manifest، ثم اسم ملف الـAPK، ثم اسم البرنامج.
@@ -1120,16 +1143,16 @@ function projVer(p) {
 function projVerLine(p) {
   const v = projVer(p);
   if (!v) return '';
-  if (v.and && !v.man) return '<span class="vermiss">مقدرتش أقرا ملف الإصدار دلوقتي</span>';
   const out = [];
-  if (v.man) {
-    const ver = latVer(manVersion(v.man));
-    const code = manCode(v.man);
-    const kb = v.man.size ? Math.round(Number(v.man.size) / 1024) : 0;
+  if (v.and) {
+    const vi = fileVerInfo(v.and);
+    if (!vi.ver && !v.man) return '<span class="vermiss">مقدرتش أقرا ملف الإصدار دلوقتي</span>';
+    const kb = (v.man && v.man.size) ? Math.round(Number(v.man.size) / 1024) : 0;
     const dt = fmtVerDate(MAN.fileDate[v.and.id]);
-    out.push(`الأندرويد <b>${esc(ver)}</b>${code ? ' · vc' + esc(code) : ''}${kb ? ' · ' + ar(kb) + ' كيلو' : ''}${dt ? ' · نزل ' + dt : ''}`);
+    out.push(`الأندرويد <b>${esc(vi.ver)}</b>${vi.code ? ' · vc' + esc(vi.code) : ''}${kb ? ' · ' + ar(kb) + ' كيلو' : ''}${dt ? ' · نزل ' + dt : ''}`);
   }
-  if (v.winVer) out.push(`الويندوز <b>${esc(v.winVer)}</b>`);
+  const winV = v.win ? fileVerInfo(v.win).ver : '';
+  if (winV) out.push(`الويندوز <b>${esc(winV)}</b>`);
   return out.join(' — ');
 }
 
@@ -1198,21 +1221,8 @@ function shortFor(url) {
 function fileRow(f) {
   const m = manFor(f.href, f.platform);
   const href = normShort(f.short_href) || manHref(m, f.href);
-  let ver = latVer(manVersion(m) || f.ver || '');
-  let code = manCode(m);
-  let unsure = '';
-  const ap = appupFor(f);
-  if (ap) {
-    if (ap.known) {
-      const mv = latVer(manVersion(m) || '');
-      // لو المانيفست أحدث من appup بنعرض الأحدث ونعلّمه كغير مؤكد بدل ما نعرض رقم قديم
-      if (mv && cmpVer(mv, ap.ver) > 0) { ver = mv; unsure = `appup بيقول ${ap.ver} والمانيفست بيقول ${mv} — الرقم المعروض هو الأحدث`; }
-      else ver = ap.ver;
-      if (ap.code) code = ap.code;
-    } else if (ver) {
-      unsure = ap.why || 'الرقم مش متأكد';
-    }
-  }
+  const vi = fileVerInfo(f);
+  const ver = vi.ver, code = vi.code, unsure = vi.unsure;
   const isApk = /\.apk(\?|$)/i.test(href);
   const isDl = isApk || /[?&]download=/i.test(href);
   const icon = isDl ? '⬇️' : '↗️';
@@ -1305,15 +1315,16 @@ function deskVer(p) {
     || rows.find((f) => /ويندوز/.test(String(f.platform || '')))
     || rows.find((f) => /ويب/.test(String(f.platform || '')))
     || rows.find((f) => /كمبيوتر/.test(String(f.platform || '')));
-  return d ? latVer(String(d.ver || '').trim()) : '';
+  return d ? fileVerInfo(d).ver : '';
 }
 
 function projVerShort(p) {
   const v = projVer(p);
   if (!v) return '';
-  const and = v.man ? latVer(manVersion(v.man)) : '';
-  if (and && v.winVer && and !== v.winVer) return `الإصدار ${and} — الويندوز ${v.winVer}`;
-  const one = and || v.winVer;
+  const and = v.and ? fileVerInfo(v.and).ver : '';
+  const winV = v.win ? fileVerInfo(v.win).ver : '';
+  if (and && winV && and !== winV) return `الإصدار ${and} — الويندوز ${winV}`;
+  const one = and || winV;
   return one ? `الإصدار ${one}` : '';
 }
 
@@ -1323,8 +1334,10 @@ function viewClient(appId, cid) {
   if (!p || !c) return `<div class="empty">العميل مش موجود</div>${backBtn('#/apps')}`;
   const fromAll = LAST_PATH === '#/clients';
   const cm = MAN.byClient[c.id] || {};
-  const v = cm.man ? latVer(manVersion(cm.man)) : '';
-  const vc = cm.man ? manCode(cm.man) : '';
+  let v = cm.man ? latVer(manVersion(cm.man)) : '';
+  let vc = cm.man ? manCode(cm.man) : '';
+  const apC = appupFor({ program_id: p.app_id || p.id });
+  if (apC && apC.known) { v = apC.ver; if (apC.code) vc = apC.code; }
   const dv = deskVer(p);
   const vt = v ? `الموبايل ${esc(v)}${vc ? ' · vc' + esc(vc) : ''}${dv ? ` — الكمبيوتر ${esc(dv)}` : ''}` : (dv ? `الكمبيوتر ${esc(dv)}` : 'مش قادر أقرا ملف الإصدار دلوقتي');
   return `${backBtn(fromAll ? '#/clients' : `#/apps/${encodeURIComponent(appId)}/clients`, fromAll ? 'العملاء والسيرفرات' : 'مشاريع العملاء')}
@@ -2614,6 +2627,14 @@ async function boot() {
   });
 
   window.addEventListener('hashchange', render);
+
+  // service worker: بس عشان الصفحة تبقى قابلة للتثبيت كتطبيق. مفيش كاش للصفحة نفسها —
+  // كل حاجة بتيجي من الشبكة بـ no-store عشان أي تحديث يظهر فورًا.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+    });
+  }
 }
 
 boot();
