@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.121';
+const HUB_VER = 'V.122';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -404,11 +404,19 @@ function go(path) { location.hash = path; }
 
 /* ===== أيقونة التاب: أيقونة البرنامج نفسه ===== */
 // أسماء ملفات الأيقونات المنشورة في hub/icons/ — واحدة لكل برنامج
-const FAVICONS = ['attend', 'stock', 'aida', 'loads', 'hvac', 'panel', 'battery', 'bundle'];
-const FAV_DEFAULT = 'icon-192.png';
 const FAV_BASE = 'https://jgrkewdoaihetmzihcbu.supabase.co/storage/v1/object/public/app-dist/icons/';
+// أيقونات البرامج على تخزين مشروع الهب — كل برنامج: 32 (التاب) · 180 (أيفون) · 192 · 512
+const FAVICONS = {
+  attend:  { 32: FAV_BASE + 'attend-32.png',  180: FAV_BASE + 'attend-180.png',  192: FAV_BASE + 'attend-192.png',  512: FAV_BASE + 'attend-512.png' },
+  stock:   { 32: FAV_BASE + 'stock-32.png',   180: FAV_BASE + 'stock-180.png',   192: FAV_BASE + 'stock-192.png',   512: FAV_BASE + 'stock-512.png' },
+  aida:    { 32: FAV_BASE + 'aida-32.png',    180: FAV_BASE + 'aida-180.png',    192: FAV_BASE + 'aida-192.png',    512: FAV_BASE + 'aida-512.png' },
+  loads:   { 32: FAV_BASE + 'loads-32.png',   180: FAV_BASE + 'loads-180.png',   192: FAV_BASE + 'loads-192.png',   512: FAV_BASE + 'loads-512.png' },
+  hvac:    { 32: FAV_BASE + 'hvac-32.png',    180: FAV_BASE + 'hvac-180.png',    192: FAV_BASE + 'hvac-192.png',    512: FAV_BASE + 'hvac-512.png' },
+  panel:   { 32: FAV_BASE + 'panel-32.png',   180: FAV_BASE + 'panel-180.png',   192: FAV_BASE + 'panel-192.png',   512: FAV_BASE + 'panel-512.png' },
+  battery: { 32: FAV_BASE + 'battery-32.png', 180: FAV_BASE + 'battery-180.png', 192: FAV_BASE + 'battery-192.png', 512: FAV_BASE + 'battery-512.png' },
+  bundle:  { 32: FAV_BASE + 'bundle-32.png',  180: FAV_BASE + 'bundle-180.png',  192: FAV_BASE + 'bundle-192.png',  512: FAV_BASE + 'bundle-512.png' },
+};
 function applyFavicon(pid) {
-  const ok = pid && FAVICONS.indexOf(pid) >= 0;
   const set = (rel, sizes, href, type) => {
     const sel = 'link[rel="' + rel + '"]' + (sizes ? '[sizes="' + sizes + '"]' : '');
     let el = document.head.querySelector(sel);
@@ -421,11 +429,11 @@ function applyFavicon(pid) {
     }
     if (el.getAttribute('href') !== href) el.setAttribute('href', href);
   };
-  const src = ok ? FAV_BASE + pid : '';
-  set('icon', '32x32', src ? src + '-32.png' : FAV_DEFAULT, 'image/png');
-  set('icon', '192x192', src ? src + '-192.png' : FAV_DEFAULT, 'image/png');
-  set('icon', '512x512', src ? src + '-512.png' : FAV_DEFAULT, 'image/png');
-  set('apple-touch-icon', '180x180', src ? src + '-180.png' : 'apple-touch-icon-180.png', 'image/png');
+  const ic = (pid && FAVICONS[pid]) ? FAVICONS[pid] : null;
+  set('icon', '32x32', ic ? ic[32] : 'icon-192.png', 'image/png');
+  set('icon', '192x192', ic ? ic[192] : 'icon-192.png', 'image/png');
+  set('icon', '512x512', ic ? ic[512] : 'icon-192.png', 'image/png');
+  set('apple-touch-icon', '180x180', ic ? ic[180] : 'apple-touch-icon-180.png', 'image/png');
 }
 
 function render() {
