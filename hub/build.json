@@ -1,15 +1,15 @@
 {
- "version": "V.108",
- "built_at": "2026-12-19T10:20:00+02:00",
+ "version": "V.109",
+ "built_at": "2026-12-19T13:00:00+02:00",
  "note": "hub page build",
  "files": {
   "index.html": {
    "size": 904,
-   "sha256": "d765d96697331b85288f1b30534607d5167c383ee43b1f102c0fc006d2ebee2c"
+   "sha256": "3b2816e704b96e156e46c4c9aeb4e913ef15c3fd59109f14cb2b81850acd3998"
   },
   "app.js": {
-   "size": 150557,
-   "sha256": "2fa7854dd09f08b0fb5c520dc86027152647e253640f9f9b3983f92a073eed1c"
+   "size": 150558,
+   "sha256": "8cf05e48c64c9643d47e008b9af6553d7cbb4e7009b2982383d8eb91dc3d17f9"
   },
   "style.css": {
    "size": 15427,
