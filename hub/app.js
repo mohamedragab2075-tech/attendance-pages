@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٦:٠٥ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٦ و٥ دقايق بعد العصر (١٩ ديسمبر)';
+const BUILD_STAMP = '١٩ ديسمبر، ٧:٠٥ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٧ و٥ دقايق بعد العصر (١٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.116';
+const HUB_VER = 'V.117';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
