@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٣:١٠ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و١٠ دقايق بعد الظهر (١٩ ديسمبر)';
+const BUILD_STAMP = '١٩ ديسمبر، ٣:٣٠ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٣٠ دقيقة بعد الظهر (١٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.113';
+const HUB_VER = 'V.114';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1270,11 +1270,14 @@ function viewReleases(id) {
   if (!p) return `<div class="empty">البرنامج مش موجود</div>${backBtn('#/apps')}`;
   const files = D.files.filter((f) => f.program_id === id);
   const hist = D.history.filter((h) => h.program_id === id);
-  const keyed = hist.map((h) => ({ h, v: h.ver ? verKey(h.ver) : verKey(h.label) }));
-  const vers = [...new Set(keyed.map((k) => k.v).filter(Boolean))].sort(cmpVer);
-  const keep = new Set(vers.slice(Math.max(0, vers.length - 6)));
-  const visible = [], archived = [];
-  keyed.forEach((k) => { (!k.v || keep.has(k.v) ? visible : archived).push(k.h); });
+  // الترتيب بعمود sort (الأحدث فوق) مش بمقارنة الأرقام — لأن ترقيم الإصدارات بيتغير (2.x ← 1.1)
+  const ordered = hist.slice().sort((a, b) => {
+    const sa = a.sort == null ? 999 : Number(a.sort);
+    const sb = b.sort == null ? 999 : Number(b.sort);
+    return sa - sb;
+  });
+  const visible = ordered.slice(0, 6);
+  const archived = ordered.slice(6);
 
   return `${backBtn(`#/apps/${encodeURIComponent(id)}`, p.name)}
   <h1>${esc(p.name)}</h1>
