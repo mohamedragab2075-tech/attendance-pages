@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٣:٣٠ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و٣٠ دقيقة بعد الظهر (١٩ ديسمبر)';
+const BUILD_STAMP = '١٩ ديسمبر، ٦:٠٥ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٦ و٥ دقايق بعد العصر (١٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.114';
+const HUB_VER = 'V.115';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -927,14 +927,16 @@ function viewApps() {
       const fs = files[p.id] || [];
       const seen = {};
       fs.forEach((f) => {
-        const v = fileVerInfo(f).ver;
+        const vi = fileVerInfo(f);
+        const v = vi.ver;
         if (!v) return;
         const pl = String(f.platform || '');
         const key = /أندرويد|جوال|موبايل/.test(pl) ? 'أندرويد' : /ويندوز|كمبيوتر|متصفح|ويب/.test(pl) ? 'ويندوز' : pl;
-        if (!seen[key]) seen[key] = v;
+        if (!seen[key]) seen[key] = { v: v, c: vi.code || '' };
       });
       const keys = Object.keys(seen);
-      const vals = [...new Set(keys.map((k) => seen[k]))];
+      const withCode = (k) => seen[k].c ? `${seen[k].v} (vc${seen[k].c})` : seen[k].v;
+      const vals = [...new Set(keys.map(withCode))];
       const sub = keys.length ? (vals.length === 1 ? `الإصدار \u2066${vals[0]}\u2069` : keys.map((k) => `${k} \u2066${seen[k]}\u2069`).join(' · ')) : 'مفيش ملفات مسجلة';
       return `<a class="folder" href="#/apps/${encodeURIComponent(p.id)}">
         <span class="ic">${esc(p.icon || '🧩')}</span>
