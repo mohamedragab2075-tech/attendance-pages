@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٨ ديسمبر، ١٢:٤٥ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٤٥ دقيقة صباحاً (١٨ ديسمبر)';
+const BUILD_STAMP = '١٩ ديسمبر، ٢:٣٠ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٣٠ دقيقة بعد الظهر (١٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.106';
+const HUB_VER = 'V.112';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -524,6 +524,8 @@ function bind() {
   if (admBox) { const pp = parse(); if (pp.length === 5) loadAdmin(admBox, pp[1], pp[3]); }
   const subBox = document.getElementById('sub-box');
   if (subBox) { const pp = parse(); if (pp.length === 5) loadSubscription(subBox, pp[1], pp[3]); }
+  const logBox = document.getElementById('log-box');
+  if (logBox) { const pp = parse(); if (pp.length === 5) loadLog(logBox, pp[1], pp[3]); }
   if (document.getElementById('dev-count')) loadDeviceCount();
 }
 
@@ -1311,6 +1313,7 @@ const CLIENT_SECTIONS = [
   ['license', '📄', 'الترخيص والملاحظات', 'الصلاحية والملاحظات'],
   ['devices', '📲', 'الأجهزة والترخيص', 'حد الأجهزة واللي مفعّل'],
   ['admin', '👤', 'حساب الأدمن', 'اليوزرنيم والباسورد اللي العميل بيدخل بيهم'],
+  ['log', '📜', 'سجل العمليات', 'كل عملية اتعملت من الصفحة دي'],
 ];
 
 // رقم نسخة الكمبيوتر/المتصفح بيتقرا من صف الملفات نفسه (hub_program_files) — مش من عمود مكتوب باليد
@@ -1406,6 +1409,8 @@ function fmtWhen(v) {
 }
 
 async function clientRpc(c, name, body) {
+  const adm = ADMIN_ACTIONS[name];
+  if (adm && !c.control_key) return hubAdmin(c, adm[0], adm[1](body || {}));
   const base = String(c.server_url || '').trim().replace(/\/+$/, '');
   if (!base) throw new Error('مفيش رابط سيرفر مسجل للعميل');
   const key = c.anon_key;
@@ -1426,6 +1431,62 @@ async function clientRpc(c, name, body) {
     if (first && first.ok === false) { const er = new Error(String(first.error || first.err || first.message || 'bad_key')); er.payload = first; throw er; }
   }
   return data;
+}
+
+
+// ——— إدارة العميل من غير ما مفتاح التحكم يعدي على المتصفح ———
+// المفتاح متخزن على سيرفر العميل، والصفحة بتنادي دالة إدارة هناك بالتوكن بتاعها.
+// التحقق من التوكن بيحصل على سيرفر المشروع، والدالة بترجّع nonce عشوائي صالح ٩٠ ثانية ويستخدم مرة واحدة.
+const ADMIN_ACTIONS = {
+  app_license_state: ['license_state', () => ({})],
+  app_client_license_list: ['license_list', () => ({})],
+  app_client_accounts_list: ['accounts_list', () => ({})],
+  app_client_limit_get: ['devices_list', () => ({})],
+  app_client_limit_set: ['limit_set', (b) => ({ limit: b.p_limit })],
+  app_client_act_issue: ['device_issue', (b) => ({ device: b.p_device, restore: b.p_restore, name: b.p_name })],
+  app_act_issue_admin: ['device_issue', (b) => ({ device: b.p_device, restore: b.p_restore, name: b.p_name })],
+  app_act_verify: ['device_verify', (b) => ({ device: b.p_device, code: b.p_code })],
+  app_act_set_name: ['device_name', (b) => ({ device: b.p_device, name: b.p_name })],
+  app_client_revoke: ['device_revoke', (b) => ({ device: b.p_device, revoke: b.p_revoke })],
+  app_client_device_delete: ['device_purge', (b) => ({ device: b.p_device })],
+  app_client_account_save: ['account_save', (b) => b],
+  app_client_account_delete: ['account_delete', (b) => b],
+  app_client_admin_set: ['admin_set', (b) => b],
+  app_client_license_set: ['license_set', (b) => b],
+  app_client_expires_set: ['expires_set', (b) => b],
+  app_client_extend_days: ['extend_days', (b) => ({ days: b.p_days, note: b.p_note })],
+  app_client_log_list: ['log', () => ({})],
+};
+
+async function hubAdmin(c, action, args) {
+  const base = String(c.server_url || '').trim().replace(/\/+$/, '');
+  const key = c.anon_key;
+  if (!base || !key) throw new Error('no_server');
+  const call = async (fn, body) => {
+    const res = await fetch(`${base}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
+      body: JSON.stringify(body || {}),
+    });
+    const txt = await res.text();
+    let d = null;
+    try { d = txt ? JSON.parse(txt) : null; } catch (e) { d = txt; }
+    if (!res.ok) throw new Error(String((d && (d.message || d.hint || d.error)) || ('خطأ ' + res.status)));
+    return d;
+  };
+  const ss = await sb.auth.getSession();
+  const tok = ss && ss.data && ss.data.session ? ss.data.session.access_token : '';
+  if (!tok) throw new Error('no-session');
+  const b = await call('hub_admin_begin', { p_jwt: tok });
+  if (!b || b.ok === false || !b.nonce) throw new Error(String((b && b.error) || 'no_nonce'));
+  for (let i = 0; i < 25; i++) {
+    await new Promise((r) => setTimeout(r, 350));
+    const r = await call('hub_admin_call', { p_nonce: b.nonce, p_client: c.id, p_action: action, p_args: args || {} });
+    if (r && r.pending) continue;
+    if (r && r.ok === false) { const e = new Error(String(r.error || 'failed')); e.payload = r; throw e; }
+    return r;
+  }
+  throw new Error('auth_slow');
 }
 
 const devField = (x, names) => {
@@ -1517,7 +1578,7 @@ function licDaysText(row) {
 async function loadAccounts(box, appId, cid) {
   const c = clientsById()[cid];
   if (!c) { box.innerHTML = '<div class="empty">العميل مش موجود</div>'; return; }
-  if (!c.control_key) {
+  if (!c.control_key && !c.anon_key) {
     box.innerHTML = '<div class="empty">الحسابات بتظهر بعد ربط مفتاح التحكم من قسم «الأجهزة والترخيص».</div>';
     return;
   }
@@ -1702,7 +1763,7 @@ async function loadAccounts(box, appId, cid) {
 async function loadAdmin(box, appId, cid, flash) {
   const c = clientsById()[cid];
   if (!c) { box.innerHTML = '<div class="empty">العميل مش موجود</div>'; return; }
-  if (!c.control_key || !c.server_url) {
+  if ((!c.control_key && !c.anon_key) || !c.server_url) {
     box.innerHTML = '<div class="empty">الفورم ده بيشتغل بعد ربط مفتاح التحكم من قسم «الأجهزة والترخيص».</div>';
     return;
   }
@@ -1754,7 +1815,7 @@ async function loadAdmin(box, appId, cid, flash) {
 async function loadSubscription(box, appId, cid, flash) {
   const c = clientsById()[cid];
   if (!c) { box.innerHTML = '<div class="empty">العميل مش موجود</div>'; return; }
-  if (!c.control_key) {
+  if (!c.control_key && !c.anon_key) {
     box.innerHTML = '<div class="empty">الاشتراك بيظهر بعد ربط مفتاح التحكم من قسم «الأجهزة والترخيص».</div>';
     return;
   }
@@ -1777,11 +1838,13 @@ async function loadSubscription(box, appId, cid, flash) {
   const days = stObj.days_left != null ? stObj.days_left : null;
   const expired = stObj.expired === true;
   const trial = stObj.is_trial === true;
+  const soon = !expired && days != null && days >= 0 && days <= 3;
   const stateLabel = expired ? 'منتهي' : (stt === 'suspended' ? 'موقوف' : (trial ? 'تجربة شغالة' : 'نشط'));
   const ref = r.ref || deriveRef(c);
   box.innerHTML = `
     ${flash ? `<div class="pill t-ok" style="display:block;text-align:center;margin-bottom:12px">${esc(flash)}</div>` : ''}
     ${expired ? '<div class="err">الترخيص منتهي على سيرفر العميل — البرنامج بيقف عند التاريخ ده.</div>' : ''}
+    ${soon ? `<div class="pill t-warn" style="display:block;text-align:center;margin-bottom:12px">⏰ الاشتراك بيخلص بعد ${ar(days)} ${days === 1 ? 'يوم' : 'أيام'} — ${esc(exp)}</div>` : ''}
     <div class="kv">
       ${kvRow('الشركة', r.company || c.name)}
       ${kvRow('الحالة', stateLabel)}
@@ -1807,7 +1870,22 @@ async function loadSubscription(box, appId, cid, flash) {
     <div style="height:12px"></div>
     <button class="btn" id="sub-save" type="button">حفظ على سيرفر العميل</button>
     <p class="sub">تاريخ الانتهاء بيتحفظ بدالة app_client_expires_set وبيتحط آخر لحظة من اليوم بتوقيت القاهرة.</p>
-    <div id="sub-msg"></div>`;
+    <div id="sub-msg"></div>
+    <h2>تجديد سريع</h2>
+    <p class="sub">الزيادة بتبدأ من الأبعد بين تاريخ الانتهاء والنهارده بتوقيت القاهرة — مش بتاكل أيام فاضلة.</p>
+    <div class="btns" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn-ghost" type="button" data-add="3">+٣ أيام</button>
+      <button class="btn-ghost" type="button" data-add="7">+٧ أيام</button>
+      <button class="btn-ghost" type="button" data-add="30">+٣٠ يوم</button>
+    </div>
+    <label class="lbl" for="sub-days">أيام حرة</label>
+    <div class="dev-form">
+      <input id="sub-days" type="number" min="1" max="3650" step="1" inputmode="numeric" placeholder="عدد الأيام">
+      <button class="btn btn-sm" id="sub-extend" type="button">جدّد</button>
+    </div>
+    <label class="lbl" for="sub-note2">ملاحظة على التجديد (بتتحفظ في السجل)</label>
+    <input id="sub-note2" type="text" placeholder="مثال: تجديد شهر — دفعة كاش">
+    <div id="sub-msg2"></div>`;
   const saveBtn = box.querySelector('#sub-save');
   const msg = box.querySelector('#sub-msg');
   saveBtn.onclick = async () => {
@@ -1837,6 +1915,34 @@ async function loadSubscription(box, appId, cid, flash) {
       msg.innerHTML = `<div class="err">الحفظ مامشيش: ${esc(licErrMsg(e))}</div>`;
       saveBtn.disabled = false; saveBtn.textContent = 'حفظ على سيرفر العميل';
     }
+  };
+
+  // تجديد الأيام: بيتنادى على سيرفر العميل، والمفتاح مش بيعدي على الصفحة
+  const msg2 = box.querySelector('#sub-msg2');
+  const doExtend = async (n) => {
+    const note = (box.querySelector('#sub-note2').value || '').trim();
+    msg2.innerHTML = '';
+    box.querySelectorAll('[data-add]').forEach((b) => { b.disabled = true; });
+    const extBtn = box.querySelector('#sub-extend');
+    if (extBtn) extBtn.disabled = true;
+    try {
+      const r = await clientRpc(c, 'app_client_extend_days', { p_days: n, p_note: note || null });
+      const root = Array.isArray(r) ? (r[0] || {}) : (r || {});
+      if (root && root.ok === false) throw new Error(String(root.err || root.error || 'rejected'));
+      const got = root && root.expires_at ? String(root.expires_at).slice(0, 10) : '';
+      await loadSubscription(box, appId, cid, `اتجدّد ${ar(n)} ${n === 1 ? 'يوم' : 'أيام'}${got ? ' — الانتهاء بقى ' + got : ''}`);
+    } catch (e) {
+      msg2.innerHTML = `<div class="err">التجديد مامشيش: ${esc(licErrMsg(e))}</div>`;
+      box.querySelectorAll('[data-add]').forEach((b) => { b.disabled = false; });
+      if (extBtn) extBtn.disabled = false;
+    }
+  };
+  box.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => doExtend(parseInt(b.getAttribute('data-add'), 10)); });
+  const extBtn0 = box.querySelector('#sub-extend');
+  if (extBtn0) extBtn0.onclick = () => {
+    const v = parseInt(box.querySelector('#sub-days').value, 10);
+    if (!v || v < 1) { msg2.innerHTML = '<div class="err">اكتب عدد أيام صحيح (١ أو أكتر)</div>'; return; }
+    doExtend(v);
   };
 }
 
@@ -1894,6 +2000,40 @@ function appLabel(c) {
   return (c && c.app_label) || APP_LABELS[k] || 'التطبيق';
 }
 
+const LOG_LABELS = {
+  license_state: 'قراءة الترخيص', devices_list: 'قراءة الأجهزة', accounts_list: 'قراءة الحسابات',
+  extend_days: 'تجديد أيام', device_issue: 'إصدار كود جهاز', device_revoke: 'إلغاء/إرجاع جهاز',
+  device_purge: 'مسح جهاز', limit_set: 'تعديل حد الأجهزة', account_save: 'حفظ حساب',
+  account_delete: 'حذف حساب', admin_set: 'تغيير حساب الأدمن', license_set: 'تعديل الترخيص',
+  expires_set: 'تعديل تاريخ الانتهاء', device_verify: 'تفعيل جهاز بكود', device_name: 'تسمية جهاز',
+  whoami: 'تحقق دخول',
+};
+
+async function loadLog(box, appId, cid) {
+  const c = clientsById()[cid];
+  if (!c) { box.innerHTML = '<div class="empty">العميل مش موجود</div>'; return; }
+  box.innerHTML = '<div class="empty">بيتحمّل…</div>';
+  let rows = [];
+  try {
+    const data = await clientRpc(c, 'app_client_log_list', {});
+    rows = Array.isArray(data) ? data : (data && Array.isArray(data.rows) ? data.rows : []);
+  } catch (e) {
+    box.innerHTML = `<div class="err">مقدرتش أقرا السجل: ${esc(safeErr(e))}</div>`;
+    return;
+  }
+  const list = rows.length ? rows.map((r) => {
+    const ok = r.ok === true;
+    const label = LOG_LABELS[r.action] || r.action || 'عملية';
+    const args = r.args && typeof r.args === 'object' ? Object.keys(r.args).filter((k) => r.args[k] != null && r.args[k] !== '').map((k) => `${k}: ${r.args[k]}`).join(' · ') : '';
+    return `<div class="row">
+      <div class="row-h"><span class="dot ${ok ? 't-ok' : 't-bad'}">•</span><span class="row-n">${esc(label)}</span>${pill(ok ? 'ok' : 'bad', ok ? 'تم' : 'مرفوض')}</div>
+      <p class="solo">${esc(fmtWhen(r.at))} · ${esc(r.actor_email || '—')}${args ? ' · ' + esc(args) : ''}${r.error ? ' · ' + esc(String(r.error)) : ''}</p>
+    </div>`;
+  }).join('') : '<div class="empty">مفيش عمليات مسجلة لسه</div>';
+  box.innerHTML = `<div class="rows">${list}</div>
+    <p class="sub">السجل ده بيتكتب على سيرفر العميل مع كل نداء من الصفحة — حتى اللي اترفض.</p>`;
+}
+
 async function loadDevices(box, appId, cid, flash) {
   const p = programsById()[appId];
   const c = clientsById()[cid];
@@ -1902,7 +2042,7 @@ async function loadDevices(box, appId, cid, flash) {
   // التطبيقات المنشورة (أندرويد وديسكتوب) بتسأل عن كود التفعيل باسم البرنامج اللي جواها، وهو fingerprint.
   // إصدار الكود والتحقق منه لازم يبقوا بنفس الاسم، غير كده السيرفر مش بيلاقي الكود.
   const actApp = c.act_app || 'fingerprint';
-  if (!c.control_key || !c.anon_key) { renderLink(box, appId, cid); return; }
+  if (!c.anon_key) { renderLink(box, appId, cid); return; }
   if (!c.server_url) {
     box.innerHTML = `<div class="kv">${kvRow('حالة الربط', 'متربط')}</div><div class="empty">مفيش رابط سيرفر مسجل للعميل — ضيفه من قسم السيرفر الأول</div>`;
     return;
@@ -2233,6 +2373,11 @@ function viewClientSection(appId, cid, sec) {
 
   if (sec === 'sub') {
     return `${head}<div id="sub-box"><div class="empty">بيتحمّل…</div></div>`;
+  }
+
+  if (sec === 'log') {
+    return `${head}<div class="kv">${kvRow('السجل', 'كل عملية اتعملت من الصفحة دي — مين، إيه، وامتى')}</div>
+      <div id="log-box"><div class="empty">بيتحمّل…</div></div>`;
   }
 
   if (sec === 'license') {
@@ -2637,9 +2782,9 @@ async function boot() {
   // service worker: بس عشان الصفحة تبقى قابلة للتثبيت كتطبيق. مفيش كاش للصفحة نفسها —
   // كل حاجة بتيجي من الشبكة بـ no-store عشان أي تحديث يظهر فورًا.
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
-    });
+    const reg = () => { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}); };
+    if (document.readyState === 'complete') reg();
+    else window.addEventListener('load', reg);
   }
 }
 
