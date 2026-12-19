@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٧:٠٥ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٧ و٥ دقايق بعد العصر (١٩ ديسمبر)';
+const BUILD_STAMP = '١٩ ديسمبر، ٧:١٥ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٧ و١٥ دقيقة بعد العصر (١٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.117';
+const HUB_VER = 'V.118';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1000,9 +1000,14 @@ async function loadAppup() {
 }
 
 // رقم البرنامج في appup: أعلى إصدار بين صفوفه، وأي علامة عدم تأكد بترجع مع السبب
+// appup بتاع سيرفر بالم سيتي بس — أي ملف على مشروع تاني (زي مشروعي) ليه أرقامه هو،
+// فمينفعش نعرض عليه أرقام بالم سيتي.
+const APPUP_HOST = 'hncgurjzsdaeobtdhoqg.supabase.co';
 function appupFor(f) {
   const ids = APPUP_MAP[(f && f.program_id) || ''] || [];
   if (!ids.length) return null;
+  const href = String((f && (f.href || f.short_href)) || '');
+  if (!href.includes(APPUP_HOST)) return null;
   const out = { ver: '', code: '', known: false, why: '' };
   const rows = ids.map((id) => APPUP.rows[id]).filter(Boolean);
   if (!APPUP.ok) { out.why = 'مقدرتش أقرا appup دلوقتي — الرقم المعروض آخر رقم معروف'; return out; }
