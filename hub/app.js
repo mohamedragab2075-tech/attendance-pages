@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٧:١٥ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٧ و١٥ دقيقة بعد العصر (١٩ ديسمبر)';
+const BUILD_STAMP = '١٩ ديسمبر، ٧:٢٠ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٧ و٢٠ دقيقة بعد العصر (١٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.118';
+const HUB_VER = 'V.119';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1357,7 +1357,10 @@ function viewClient(appId, cid) {
   let vc = cm.man ? manCode(cm.man) : '';
   const apC = appupFor({ program_id: p.app_id || p.id });
   if (apC && apC.known) { v = apC.ver; if (apC.code) vc = apC.code; }
-  const dv = deskVer(p);
+  // نسخة الكمبيوتر بتظهر بس لو العميل ده فعلًا بيستخدم نفس صفحة الديسك
+  const deskRow = (D.files || []).filter((f) => f.program_id === (p.app_id || p.id) && /متصفح|ويندوز|ويب|كمبيوتر/.test(String(f.platform || '')))[0];
+  const hostOf = (u) => { try { return new URL(String(u || '')).host; } catch (e) { return ''; } };
+  const dv = (deskRow && hostOf(c.web_href) && hostOf(c.web_href) === hostOf(deskRow.href)) ? latVer(String(deskRow.ver || '').trim()) : '';
   const vt = v ? `الموبايل ${esc(v)}${vc ? ' · vc' + esc(vc) : ''}${dv ? ` — الكمبيوتر ${esc(dv)}` : ''}` : (dv ? `الكمبيوتر ${esc(dv)}` : 'مش قادر أقرا ملف الإصدار دلوقتي');
   return `${backBtn(fromAll ? '#/clients' : `#/apps/${encodeURIComponent(appId)}/clients`, fromAll ? 'العملاء والسيرفرات' : 'مشاريع العملاء')}
   <h1>${esc(c.icon || '🏢')} ${esc(c.name)}</h1>
