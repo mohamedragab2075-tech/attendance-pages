@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٢:٣٠ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٣٠ دقيقة بعد الظهر (١٩ ديسمبر)';
+const BUILD_STAMP = '١٩ ديسمبر، ٣:١٠ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٣ و١٠ دقايق بعد الظهر (١٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.112';
+const HUB_VER = 'V.113';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1949,6 +1949,10 @@ async function loadSubscription(box, appId, cid, flash) {
 // مفيش أي رسالة إنجليزي أو تفاصيل قاعدة بيانات على الشاشة — التفاصيل في الكونسول بس
 function safeErr(e) {
   const m = String((e && e.message) || e || '');
+  if (/device_active/i.test(m)) return 'الجهاز لسه مفعّل — بيتلغي الأول وبعدين يتمسح. جرّب تاني.';
+  if (/no_device/i.test(m)) return 'الجهاز مش موجود على السيرفر — يمكن اتمسح قبل كده. حدّث القايمة.';
+  if (/expired_or_invalid/i.test(m)) return 'التحقق من الصلاحية خلص — حدّث الصفحة وجرّب تاني.';
+  if (/forbidden/i.test(m)) return 'الحساب اللي داخل مش أدمن على السيرفر.';
   try { console.error('[hub]', m); } catch (x) {}
   if (/bad_key|token|auth|jwt|مفتاح/i.test(m)) return 'المفتاح مش مقبول على سيرفر العميل — اربط مفتاح التحكم تاني من قسم «الأجهزة والترخيص».';
   if (/no unique or exclusion constraint|on conflict/i.test(m)) return 'الحفظ محتاج تعديل في قاعدة البيانات — التفاصيل عندي، مش محتاج تعمل حاجة.';
@@ -2297,7 +2301,14 @@ async function loadDevices(box, appId, cid, flash) {
       }
       b.disabled = true; b.textContent = 'بيمسح…';
       try {
-        await clientRpc(c, 'app_client_device_delete', { p_app: actApp, p_key: c.control_key, p_device: dev });
+        try {
+          await clientRpc(c, 'app_client_device_delete', { p_app: actApp, p_key: c.control_key, p_device: dev });
+        } catch (e0) {
+          // السيرفر بيرفض مسح جهاز لسه مفعّل — بنلغيه الأول وبعدين نمسحه
+          if (!/device_active/i.test(String((e0 && e0.message) || e0 || ''))) throw e0;
+          await clientRpc(c, 'app_client_revoke', { p_app: actApp, p_key: c.control_key, p_device: dev, p_revoke: true });
+          await clientRpc(c, 'app_client_device_delete', { p_app: actApp, p_key: c.control_key, p_device: dev });
+        }
         await loadDevices(box, appId, cid, 'اتمسح الجهاز');
       } catch (e) {
         msg.innerHTML = `<div class="err">المسح مامشيش: ${esc(safeErr(e))}</div>`;
