@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٧:٢٠ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٧ و٢٠ دقيقة بعد العصر (١٩ ديسمبر)';
+const BUILD_STAMP = '١٩ ديسمبر، ٨:٤٥ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٨ و٤٥ دقيقة مساءً (١٩ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.119';
+const HUB_VER = 'V.121';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -401,9 +401,37 @@ function parse() {
 
 function go(path) { location.hash = path; }
 
+
+/* ===== أيقونة التاب: أيقونة البرنامج نفسه ===== */
+// أسماء ملفات الأيقونات المنشورة في hub/icons/ — واحدة لكل برنامج
+const FAVICONS = ['attend', 'stock', 'aida', 'loads', 'hvac', 'panel', 'battery', 'bundle'];
+const FAV_DEFAULT = 'icon-192.png';
+const FAV_BASE = 'https://jgrkewdoaihetmzihcbu.supabase.co/storage/v1/object/public/app-dist/icons/';
+function applyFavicon(pid) {
+  const ok = pid && FAVICONS.indexOf(pid) >= 0;
+  const set = (rel, sizes, href, type) => {
+    const sel = 'link[rel="' + rel + '"]' + (sizes ? '[sizes="' + sizes + '"]' : '');
+    let el = document.head.querySelector(sel);
+    if (!el) {
+      el = document.createElement('link');
+      el.rel = rel;
+      if (sizes) el.sizes = sizes;
+      if (type) el.type = type;
+      document.head.appendChild(el);
+    }
+    if (el.getAttribute('href') !== href) el.setAttribute('href', href);
+  };
+  const src = ok ? FAV_BASE + pid : '';
+  set('icon', '32x32', src ? src + '-32.png' : FAV_DEFAULT, 'image/png');
+  set('icon', '192x192', src ? src + '-192.png' : FAV_DEFAULT, 'image/png');
+  set('icon', '512x512', src ? src + '-512.png' : FAV_DEFAULT, 'image/png');
+  set('apple-touch-icon', '180x180', src ? src + '-180.png' : 'apple-touch-icon-180.png', 'image/png');
+}
+
 function render() {
   if (!session) { renderLogin(); return; }
   const p = parse();
+  try { applyFavicon(p[0] === 'apps' && p[1] ? p[1] : null); } catch (e) { /* الأيقونة مش أساسية */ }
   let html;
   try {
     if (p.length === 0) html = viewHome();
