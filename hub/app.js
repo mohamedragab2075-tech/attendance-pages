@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.115';
+const HUB_VER = 'V.116';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -937,7 +937,7 @@ function viewApps() {
       const keys = Object.keys(seen);
       const withCode = (k) => seen[k].c ? `${seen[k].v} (vc${seen[k].c})` : seen[k].v;
       const vals = [...new Set(keys.map(withCode))];
-      const sub = keys.length ? (vals.length === 1 ? `الإصدار \u2066${vals[0]}\u2069` : keys.map((k) => `${k} \u2066${seen[k]}\u2069`).join(' · ')) : 'مفيش ملفات مسجلة';
+      const sub = keys.length ? (vals.length === 1 ? `الإصدار \u2066${vals[0]}\u2069` : keys.map((k) => `${k} \u2066${withCode(k)}\u2069`).join(' · ')) : 'مفيش ملفات مسجلة';
       return `<a class="folder" href="#/apps/${encodeURIComponent(p.id)}">
         <span class="ic">${esc(p.icon || '🧩')}</span>
         <span class="folder-tx"><b>${esc(p.name)}</b><small>${esc(sub)}</small></span>
