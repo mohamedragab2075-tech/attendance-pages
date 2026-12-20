@@ -14,8 +14,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٨:٤٥ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٨ و٤٥ دقيقة مساءً (١٩ ديسمبر)';
+const BUILD_STAMP = '٢٠ ديسمبر، ٢:٠٥ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٥ دقيقة صباحاً (٢٠ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +268,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.122';
+const HUB_VER = 'V.123';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1271,9 +1271,16 @@ function shortFor(url) {
 
 function fileRow(f) {
   const m = manFor(f.href, f.platform);
-  const href = normShort(f.short_href) || manHref(m, f.href);
   const vi = fileVerInfo(f);
   const ver = vi.ver, code = vi.code, unsure = vi.unsure;
+  const rawHref = normShort(f.short_href) || manHref(m, f.href);
+  /* كسر الكاش: تخزين سوبابيز وكلاودفلير بيرجّعوا نسخة قديمة لنفس المسار،
+     فكل لينك ملف بياخد ?v=<رقم البناء> (أو رقم الإصدار لو مفيش بناء) عشان اللي ينزل يبقى النسخة الصح. */
+  const bust = String(code || ver || '')
+    .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+    .replace(/٫/g, '.').replace(/[^\d.]/g, '');
+  const isFileLink = /\.apk(\?|$)/i.test(rawHref.split('?')[0]) || rawHref.indexOf('/app-dist/') >= 0;
+  const href = (bust && isFileLink) ? rawHref + (rawHref.indexOf('?') >= 0 ? '&' : '?') + 'v=' + bust : rawHref;
   const isApk = /\.apk(\?|$)/i.test(href);
   const isDl = isApk || /[?&]download=/i.test(href);
   const icon = isDl ? '⬇️' : '↗️';
