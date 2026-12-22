@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.126';
+const HUB_VER = 'V.127';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -2967,7 +2967,7 @@ async function boot() {
   sb.auth.onAuthStateChange(async (event, s) => {
     session = s || null;
     if (event === 'PASSWORD_RECOVERY') { renderSetPassword(); return; }
-    if (!session) { renderLogin(); return; }
+    if (!session) { if (SNAPMODE) return; renderLogin(); return; }
     if (!D.programs.length) { try { await loadAll(); } catch (e) { /* ignore */ } }
     loadServer();
     loadBackups();
