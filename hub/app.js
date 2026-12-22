@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.127';
+const HUB_VER = 'V.128';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -537,7 +537,7 @@ function applyFavicon(pid) {
 }
 
 function render() {
-  if (!session) { renderLogin(); return; }
+  if (!session && !SNAPMODE) { renderLogin(); return; }
   const p = parse();
   try { applyFavicon(p[0] === 'apps' && p[1] ? p[1] : null); } catch (e) { /* الأيقونة مش أساسية */ }
   let html;
