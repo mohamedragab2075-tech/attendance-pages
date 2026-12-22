@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.131';
+const HUB_VER = 'V.132';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -2507,7 +2507,7 @@ function viewClientSection(appId, cid, sec) {
     const mh = fullLink(c.android_short) || fullLink(c.android_href) || manHref(cm.man, c.android_href);
     const wh = fullLink(c.web_href) || String(c.web_href || '');
     const manN = (manNames(c) || [])[0] || '';
-    const manUrl = distUrl(c.server_url, manN);
+    const manUrl = c.id === 'aida' ? '' : distUrl(c.server_url, manN);
     const supRef = (String(c.server_url || '').match(/^https:\/\/([a-z0-9]{15,})\.supabase\.co/i) || [])[1] || '';
     const mail = String(c.email || '').trim();
     const rows = [];
