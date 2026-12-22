@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.124';
+const HUB_VER = 'V.125';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -388,6 +388,7 @@ function applySnapshot() {
   const a = SNAP.data && SNAP.data.appup;
   if (a && a.rows) { APPUP.rows = a.rows; APPUP.ok = true; APPUP.err = ''; }
   LOADED = true;
+  LOADING = false;
   DATA_AT = SNAP.at ? new Date(SNAP.at).getTime() : Date.now();
   SNAPMODE = true;
   return true;
