@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.128';
+const HUB_VER = 'V.129';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -2935,7 +2935,11 @@ async function boot() {
   if (!session && !IS_RECOVERY) {
     let known = false;
     try { known = localStorage.getItem(DEV_KEY) === '1'; } catch (e) {}
-    if (known && await loadSnapshot() && applySnapshot()) { render(); return; }
+    if (known && await loadSnapshot() && applySnapshot()) {
+      window.addEventListener('hashchange', render);
+      render();
+      return;
+    }
   }
   if (IS_RECOVERY && session) { renderSetPassword(); return; }
   if (session) {
