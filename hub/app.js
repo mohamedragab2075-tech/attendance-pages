@@ -4,7 +4,20 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const CFG = window.HUB_CONFIG || {};
 const INIT_HASH = location.hash || '';
 const IS_RECOVERY = /type=recovery/.test(INIT_HASH);
-const sb = createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+/* اختبار الاحتياطي: ?snaptest=1 بيحاكي 402 على كل طلبات سوبابيز، و?snaptest=1&snaponly=1 بيقرا اللقطة بس */
+const TEST_SNAPTEST = /[?&]snaptest=1/.test(location.search);
+const TEST_SNAPONLY = /[?&]snaponly=1/.test(location.search);
+const sb = createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }, global: { fetch: (i, n) => window.fetch(i, n) } });
+if (TEST_SNAPTEST) {
+  const _realFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const u = String((input && input.url) || input || '');
+    if (CFG.url && u.indexOf(CFG.url) === 0) {
+      return Promise.resolve(new Response(JSON.stringify({ message: 'Payment Required', code: '402' }), { status: 402, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return _realFetch(input, init);
+  };
+}
 
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
@@ -268,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.123';
+const HUB_VER = 'V.124';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -305,11 +318,96 @@ function cacheClear() {
 function dataLine() {
   if (!DATA_AT) return '';
   const when = arClock(new Date(DATA_AT).toISOString());
+  if (SNAPMODE) return `<div class="dline"><span>البيانات من لقطة آخر تحديث ${esc(when)}</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
   return `<div class="dline"><span>آخر تحديث للبيانات ${esc(when)}</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
 }
 
 const bySort = (a, b) => (a.sort || 0) - (b.sort || 0);
 const groupBy = (arr, key) => arr.reduce((m, x) => ((m[x[key]] = m[x[key]] || []).push(x), m), {});
+
+/* ============ لقطة بيانات ثابتة: الصفحة تشتغل لو سوبابيز وقف (402) أو النت قطع ============ */
+const SNAP_URL = 'snap.json';
+const SNAP = { ok: false, tried: false, at: '', ver: '', manRaw: {}, fileDate: {}, data: null };
+const SNAP_MSG = 'السيرفر مقفول مؤقتًا — جرّب بعد ٢ يناير';
+let SNAPMODE = false;
+
+async function loadSnapshot() {
+  if (SNAP.ok) return true;
+  if (SNAP.tried) return false;
+  SNAP.tried = true;
+  try {
+    const r = await fetch(SNAP_URL + '?cb=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (!j || !j.tables) return false;
+    SNAP.data = j;
+    SNAP.ok = true;
+    SNAP.at = j.built_at || '';
+    SNAP.ver = j.ver || '';
+    SNAP.manRaw = j.man_raw || {};
+    SNAP.fileDate = j.file_date || {};
+    return true;
+  } catch (e) { return false; }
+}
+async function snapMan(url) {
+  const u = String(url || '').split('?')[0];
+  if (!u) return null;
+  if (SNAP.manRaw[u]) return SNAP.manRaw[u];
+  await loadSnapshot();
+  return SNAP.manRaw[u] || null;
+}
+async function snapAppup() {
+  await loadSnapshot();
+  const a = SNAP.data && SNAP.data.appup;
+  return a && a.rows ? a.rows : null;
+}
+/* مفاتيح العملاء (anon/control) مش بتتحط في اللقطة — بتتشال قبل التوليد وبرضه عند القراءة */
+function stripSecrets(list) {
+  return (list || []).map((c) => {
+    const o = Object.assign({}, c);
+    delete o.anon_key; delete o.control_key;
+    return o;
+  });
+}
+function applySnapshot() {
+  if (!SNAP.ok) return false;
+  const t = (SNAP.data && SNAP.data.tables) || {};
+  ['programs', 'files', 'history', 'clients', 'channels', 'stats', 'videos', 'projects', 'pe', 'sites', 'changelog'].forEach((k) => {
+    D[k] = Array.isArray(t[k]) ? t[k] : [];
+  });
+  D.clients = stripSecrets(D.clients);
+  D.meta = t.meta || {};
+  D.secrets = [];
+  const m = (SNAP.data && SNAP.data.man) || {};
+  MAN.owner = m.owner || null;
+  MAN.client = m.client || null;
+  MAN.byClient = m.byClient || {};
+  MAN.byFile = m.byFile || {};
+  MAN.fileDate = SNAP.fileDate || m.fileDate || {};
+  MAN.err = '';
+  const a = SNAP.data && SNAP.data.appup;
+  if (a && a.rows) { APPUP.rows = a.rows; APPUP.ok = true; APPUP.err = ''; }
+  LOADED = true;
+  DATA_AT = SNAP.at ? new Date(SNAP.at).getTime() : Date.now();
+  SNAPMODE = true;
+  return true;
+}
+function snapErr(msg) {
+  const m = String(msg || '');
+  return /402|payment required|quota|egress|exceed|restricted/i.test(m) ? SNAP_MSG : '';
+}
+function snapToast(msg) {
+  let el = document.getElementById('snaptoast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'snaptoast';
+    el.style.cssText = 'position:fixed;inset-inline:16px;bottom:16px;z-index:99;background:#1f2937;color:#fff;padding:12px 14px;border-radius:12px;font:14px/1.5 inherit;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg || SNAP_MSG;
+  clearTimeout(window.__snapToastT);
+  window.__snapToastT = setTimeout(() => { try { el.remove(); } catch (e) {} }, 6000);
+}
 
 async function loadAll() {
   LOADING = true;
@@ -741,7 +839,9 @@ function peVisible(kind, refs) {
     .map((x) => x.r);
 }
 async function peSet(kind, ref, patch) {
-  await sb.from('hub_page_elements').upsert({ id: kind + ':' + ref, kind, ref_id: ref, ...patch }, { onConflict: 'id' });
+  if (SNAPMODE) { snapToast(); return; }
+  const r = await sb.from('hub_page_elements').upsert({ id: kind + ':' + ref, kind, ref_id: ref, ...patch }, { onConflict: 'id' });
+  if (r && r.error) snapToast(snapErr(r.error.message) || r.error.message);
 }
 async function peMove(kind, refs, ref, dir) {
   const i = refs.indexOf(ref);
@@ -749,7 +849,9 @@ async function peMove(kind, refs, ref, dir) {
   if (i < 0 || j < 0 || j >= refs.length) return;
   const arr = refs.slice();
   const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
-  await sb.from('hub_page_elements').upsert(arr.map((r, k) => ({ id: kind + ':' + r, kind, ref_id: r, sort: (k + 1) * 10 })), { onConflict: 'id' });
+  if (SNAPMODE) { snapToast(); return; }
+  const rr = await sb.from('hub_page_elements').upsert(arr.map((r, k) => ({ id: kind + ':' + r, kind, ref_id: r, sort: (k + 1) * 10 })), { onConflict: 'id' });
+  if (rr && rr.error) snapToast(snapErr(rr.error.message) || rr.error.message);
 }
 function peCtl(kind, ref) {
   if (!EDIT.on) return '';
@@ -1031,7 +1133,9 @@ async function loadAppup() {
     (rows || []).forEach((x) => { if (x && x.id) map[x.id] = x; });
     APPUP.rows = map; APPUP.ok = true; APPUP.err = '';
   } catch (e) {
-    APPUP.ok = false; APPUP.err = String((e && e.message) || e);
+    const a = await snapAppup();
+    if (a) { APPUP.rows = a; APPUP.ok = true; APPUP.err = ''; }
+    else { APPUP.ok = false; APPUP.err = String((e && e.message) || e); }
   }
 }
 
@@ -1113,9 +1217,13 @@ async function loadManifests() {
     if (!url) return null;
     try {
       const r = await fetch(url + '?cb=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return null;
-      return await r.json();
-    } catch (e) { return null; }
+      if (r.ok) {
+        const j = await r.json();
+        SNAP.manRaw[String(url).split('?')[0]] = j;
+        return j;
+      }
+    } catch (e) { /* السيرفر وقع — بنكمّل من اللقطة */ }
+    return await snapMan(url);
   };
   MAN.owner = await get(distUrl('https://jgrkewdoaihetmzihcbu.supabase.co', 'attendance.json'));
   MAN.client = await get(distUrl('https://jgrkewdoaihetmzihcbu.supabase.co', 'attendance-client.json'));
@@ -1157,12 +1265,15 @@ async function loadProjectVersions() {
     try {
       const r = await fetch(u + '?cb=' + Date.now(), { cache: 'no-store' });
       MAN.byFile[f.id] = r.ok ? await r.json() : null;
+      if (MAN.byFile[f.id]) SNAP.manRaw[String(u).split('?')[0]] = MAN.byFile[f.id];
     } catch (e) { MAN.byFile[f.id] = null; }
+    if (!MAN.byFile[f.id]) MAN.byFile[f.id] = await snapMan(u);
     try {
       const h = await fetch(String(f.href).split('?')[0], { method: 'HEAD', cache: 'no-store' });
       const lm = h.headers.get('last-modified');
       MAN.fileDate[f.id] = lm ? new Date(lm) : null;
     } catch (e) { MAN.fileDate[f.id] = null; }
+    if (!MAN.fileDate[f.id] && SNAP.fileDate[f.id]) MAN.fileDate[f.id] = new Date(SNAP.fileDate[f.id]);
   }));
 }
 
@@ -1563,8 +1674,9 @@ const devRevoked = (x) => {
 };
 
 async function saveClientKeys(cid, patch) {
+  if (SNAPMODE) throw new Error(SNAP_MSG);
   const { error } = await sb.from('hub_clients').update(patch).eq('id', cid);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(snapErr(error.message) || error.message);
   const { data } = await sb.from('hub_clients').select('*').eq('id', cid).single();
   if (data) { const i = D.clients.findIndex((x) => x.id === cid); if (i >= 0) D.clients[i] = data; }
 }
@@ -2606,6 +2718,7 @@ function viewProject(id) {
 
 /* ============ كلمات السر ============ */
 function viewPasswords() {
+  if (SNAPMODE) return `${backBtn('#/', 'الرئيسية')}<h1>كلمات السر</h1><div class="empty">مش متاح غير لما السيرفر يرجع</div>`;
   const cid = clientsById();
   const groups = groupBy(D.secrets, 'client_id');
   return `${backBtn('#/', 'الرئيسية')}
@@ -2704,6 +2817,7 @@ const FILE_TTL = 3600; /* ساعة: يفتح الملف، يقراه، ويرج�
 function fIsUrl(h) { return /^https?:\/\//i.test(String(h || '')); }
 function fErr(e) {
   const c = e && e.code;
+  if (c === 'snap') return SNAP_MSG;
   if (c === 'no-session') return 'سجّل الدخول تاني';
   if (c === 'missing') return 'الملف مش مرفوع على السيرفر لسه';
   return 'مش قادر أفتح الملف دلوقتي — جرّب تاني';
@@ -2722,6 +2836,7 @@ function fName(title, href) {
   return ext ? (t || 'ملف') + '.' + ext : (t || 'ملف');
 }
 async function fSigned(path) {
+  if (SNAPMODE) { const e0 = new Error('snap'); e0.code = 'snap'; throw e0; }
   const s = await sb.auth.getSession();
   const sess = s && s.data ? s.data.session : null;
   if (!sess) { const e = new Error('no-session'); e.code = 'no-session'; throw e; }
@@ -2806,6 +2921,11 @@ window.addEventListener('unhandledrejection', (e) => showJsError(((e && e.reason
 async function boot() {
   const bad = urlAuthError();
   if (bad) { renderLinkError(bad); return; }
+  if (TEST_SNAPONLY) {
+    if (await loadSnapshot() && applySnapshot()) { render(); return; }
+    $root().innerHTML = `<div class="login"><div class="err">مفيش لقطة بيانات على السيرفر</div></div>`;
+    return;
+  }
   const { data } = await sb.auth.getSession();
   session = data.session || null;
   if (IS_RECOVERY && session) { renderSetPassword(); return; }
@@ -2822,11 +2942,12 @@ async function boot() {
       await loadAppup();
     } else {
       try { await loadAll(); } catch (e) {
-        $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>`;
-        return;
+        if (!(await loadSnapshot() && applySnapshot())) {
+          $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>`;
+          return;
+        }
       }
-      DATA_AT = Date.now();
-      cacheWrite();
+      if (!SNAPMODE) { DATA_AT = Date.now(); cacheWrite(); }
     }
     loadServer();
     loadBackups();
@@ -2854,5 +2975,21 @@ async function boot() {
     else window.addEventListener('load', reg);
   }
 }
+
+/* ============ توليد اللقطة: بيتنادى من صفحة الهب نفسها (window.__hubSnap()) ============ */
+window.__hubSnap = () => ({
+  built_at: new Date().toISOString(),
+  ver: HUB_VER,
+  tables: {
+    programs: D.programs, files: D.files, history: D.history,
+    clients: stripSecrets(D.clients), channels: D.channels, stats: D.stats,
+    videos: D.videos, projects: D.projects, pe: D.pe, sites: D.sites,
+    changelog: D.changelog, meta: D.meta,
+  },
+  man: { owner: MAN.owner, client: MAN.client, byClient: MAN.byClient, byFile: MAN.byFile },
+  man_raw: SNAP.manRaw,
+  file_date: MAN.fileDate,
+  appup: { rows: APPUP.rows, ok: APPUP.ok },
+});
 
 boot();
