@@ -17,6 +17,40 @@
 <body>
 <div id="root"><div class="login"><p class="sub">بيحمّل…</p></div></div>
 <script src="config.js?v=123"></script>
-<script type="module" src="app.js?v=130"></script>
+<script type="module">
+/* قشرة التحميل: بتجيب رقم النسخة من build.json (رابط فريد ⇒ مفيش كاش) وبعدين تحمّل app.js بالرقم ده.
+   لو build.json وقع أو اتأخر أكتر من ثانيتين، بنحمّل النسخة الاحتياطية المكتوبة هنا. */
+const FALLBACK_V = 131;
+const withV = (v) => './app.js?v=' + v;
+async function verFromBuild() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 2000);
+  try {
+    const r = await fetch('build.json?t=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+    if (!r.ok) return 0;
+    const b = await r.json();
+    const m = String((b && b.ver) || '').match(/(\d+)/);
+    return m ? Number(m[1]) : 0;
+  } catch (e) {
+    return 0;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+(async () => {
+  const v = (await verFromBuild()) || FALLBACK_V;
+  try {
+    await import(withV(v));
+  } catch (e) {
+    if (v !== FALLBACK_V) {
+      try { await import(withV(FALLBACK_V)); return; } catch (e2) { /* بنكمّل لرسالة الخطأ */ }
+    }
+    const root = document.getElementById('root');
+    if (root && !root.querySelector('header')) {
+      root.innerHTML = '<div class="login"><div class="err">مش قادر أحمّل الصفحة دلوقتي — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>';
+    }
+  }
+})();
+</script>
 </body>
 </html>

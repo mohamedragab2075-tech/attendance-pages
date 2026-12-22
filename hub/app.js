@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.130';
+const HUB_VER = 'V.131';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
