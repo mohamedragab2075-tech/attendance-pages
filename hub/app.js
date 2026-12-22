@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.129';
+const HUB_VER = 'V.130';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1471,6 +1471,13 @@ function viewAppClients(id) {
     : `<div class="empty">مفيش عملاء لسه</div>`}`;
 }
 
+/* لينكات زيادة لعميل معيّن (زي نسخة الآيفون) — بتظهر في نفس قسم «لينك البرنامج» جنب الموبايل والكمبيوتر */
+const CLIENT_EXTRA_LINKS = {
+  'palm-city-stock': [
+    { label: 'آيفون (ويب)', hint: 'نسخة تفتح من متصفح الآيفون — مش تطبيق أندرويد', href: 'https://palmcity-stock-iphone.pages.dev/' },
+  ],
+};
+
 const CLIENT_SECTIONS = [
   ['link', '🔗', 'لينك البرنامج', 'لينك الموبايل ولينك الكمبيوتر'],
   ['server', '☁️', 'السيرفر', 'الرابط والحالة'],
@@ -2508,6 +2515,7 @@ function viewClientSection(appId, cid, sec) {
     const wShort = normShort(c.web_short) || shortFor(wh) || wh;
     rows.push(linkRow('لينك الموبايل — ابعته للعميل', 'تسطيب التطبيق على الموبايل', aShort, aShort));
     rows.push(linkRow('لينك الكمبيوتر — افتح من أي جهاز', 'نسخة تفتح من المتصفح على أي جهاز', wShort, wShort));
+    (CLIENT_EXTRA_LINKS[c.id] || []).forEach((x) => rows.push(linkRow(x.label, x.hint || '', x.href, x.href)));
     if (manUrl) rows.push(`<div class="kv-i" style="opacity:.55;padding:8px 14px"><span style="font-size:11px">ملف الإصدار — الصفحة بتقرا منه، مش بيتبعت لحد</span><b style="font-size:10.5px;font-weight:400;word-break:break-all;direction:ltr;text-align:start">${esc(manUrl)}</b></div>`);
     rows.push(linkRow('إيميل الجيميل', 'إيميل المشروع', mail ? 'mailto:' + mail : '', mail));
     // سيرفر عايدة مستني تحديد السيرفر الصح، فمش بنحط لينك تحتها دلوقتي
