@@ -12,7 +12,7 @@ if (TEST_SNAPTEST) {
   const _realFetch = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const u = String((input && input.url) || input || '');
-    if (CFG.url && u.indexOf(CFG.url) === 0) {
+    if (CFG.url && u.indexOf(CFG.url) === 0 && u.indexOf('/auth/v1/') < 0) {
       return Promise.resolve(new Response(JSON.stringify({ message: 'Payment Required', code: '402' }), { status: 402, headers: { 'Content-Type': 'application/json' } }));
     }
     return _realFetch(input, init);
@@ -27,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٢٠ ديسمبر، ٢:٠٥ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٥ دقيقة صباحاً (٢٠ ديسمبر)';
+const BUILD_STAMP = '٢٢ ديسمبر، ٤:٢٥ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٢٥ دقيقة مساءً (٢٢ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.125';
+const HUB_VER = 'V.126';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -329,6 +329,7 @@ const groupBy = (arr, key) => arr.reduce((m, x) => ((m[x[key]] = m[x[key]] || []
 const SNAP_URL = 'snap.json';
 const SNAP = { ok: false, tried: false, at: '', ver: '', manRaw: {}, fileDate: {}, data: null };
 const SNAP_MSG = 'السيرفر مقفول مؤقتًا — جرّب بعد ٢ يناير';
+const DEV_KEY = 'hubDeviceV1';
 let SNAPMODE = false;
 
 async function loadSnapshot() {
@@ -2929,6 +2930,13 @@ async function boot() {
   }
   const { data } = await sb.auth.getSession();
   session = data.session || null;
+  if (session) { try { localStorage.setItem(DEV_KEY, '1'); } catch (e) {} }
+  /* جهاز دخل قبل كده: لو مفيش جلسة (السيرفر مقفول) بيفتح من اللقطة للقراءة بس */
+  if (!session && !IS_RECOVERY) {
+    let known = false;
+    try { known = localStorage.getItem(DEV_KEY) === '1'; } catch (e) {}
+    if (known && await loadSnapshot() && applySnapshot()) { render(); return; }
+  }
   if (IS_RECOVERY && session) { renderSetPassword(); return; }
   if (session) {
     const c = cacheRead();
@@ -2978,6 +2986,8 @@ async function boot() {
 }
 
 /* ============ توليد اللقطة: بيتنادى من صفحة الهب نفسها (window.__hubSnap()) ============ */
+window.__hubDebug = () => ({ snap: SNAPMODE, loaded: LOADED, loading: LOADING, programs: D.programs.length, clients: D.clients.length, files: D.files.length, secrets: D.secrets.length, clientIds: D.clients.map((c) => c.id) });
+
 window.__hubSnap = () => ({
   built_at: new Date().toISOString(),
   ver: HUB_VER,
