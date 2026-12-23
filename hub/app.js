@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.134';
+const HUB_VER = 'V.135';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -318,7 +318,7 @@ function cacheClear() {
 function dataLine() {
   if (!DATA_AT) return '';
   const when = arClock(new Date(DATA_AT).toISOString());
-  if (SNAPMODE) return `<div class="dline"><span>البيانات من لقطة آخر تحديث ${esc(when)}</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
+  if (SNAPMODE) return `<div class="dline"><span>البيانات من نسخة محفوظة — مش الداتا الحية (آخر تحديث ${esc(when)})</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
   return `<div class="dline"><span>آخر تحديث للبيانات ${esc(when)}</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
 }
 
@@ -331,6 +331,7 @@ const SNAP = { ok: false, tried: false, at: '', ver: '', manRaw: {}, fileDate: {
 const SNAP_MSG = 'السيرفر مقفول مؤقتًا — جرّب بعد ٢ يناير';
 const DEV_KEY = 'hubDeviceV1';
 let SNAPMODE = false;
+let FORCE_LOGIN = false;
 
 async function loadSnapshot() {
   if (SNAP.ok) return true;
@@ -460,6 +461,7 @@ function header() {
     </div>
     <div class="grow"></div>
     <button class="btn-ghost" id="chpw" type="button">تغيير كلمة السر</button>
+    ${SNAPMODE ? '<button class="btn-ghost" id="snapLogin" type="button">دخول</button>' : ''}
     <button class="btn-ghost" id="logout" type="button">خروج</button>
   </div></header>`;
 }
@@ -537,7 +539,7 @@ function applyFavicon(pid) {
 }
 
 function render() {
-  if (!session && !SNAPMODE) { renderLogin(); return; }
+  if (!session && (!SNAPMODE || FORCE_LOGIN)) { renderLogin(); return; }
   const p = parse();
   try { applyFavicon(p[0] === 'apps' && p[1] ? p[1] : null); } catch (e) { /* الأيقونة مش أساسية */ }
   let html;
@@ -578,7 +580,9 @@ function render() {
 
 function bind() {
   const lo = document.getElementById('logout');
-  if (lo) lo.onclick = async () => { await sb.auth.signOut(); };
+  if (lo) lo.onclick = async () => { try { await sb.auth.signOut(); } catch (e) { /* مفيش جلسة على المشروع الجديد */ } FORCE_LOGIN = true; render(); };
+  const sl = document.getElementById('snapLogin');
+  if (sl) sl.onclick = () => { FORCE_LOGIN = true; render(); };
   const cp = document.getElementById('chpw');
   if (cp) cp.onclick = () => go('#/password');
   bindChangePassword();
@@ -3018,7 +3022,8 @@ async function boot() {
   sb.auth.onAuthStateChange(async (event, s) => {
     session = s || null;
     if (event === 'PASSWORD_RECOVERY') { renderSetPassword(); return; }
-    if (!session) { if (SNAPMODE) return; renderLogin(); return; }
+    if (!session) { if (SNAPMODE && !FORCE_LOGIN) return; renderLogin(); return; }
+    FORCE_LOGIN = false;
     if (!D.programs.length) { try { await loadAll(); } catch (e) { /* ignore */ } }
     loadServer();
     loadBackups();
