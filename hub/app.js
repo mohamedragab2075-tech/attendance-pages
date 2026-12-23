@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.132';
+const HUB_VER = 'V.133';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1428,6 +1428,44 @@ function historyRow(h) {
     : `<div class="row"><div class="row-h">${head}</div></div>`;
 }
 
+/* ---- مولّد كود التفعيل (خدمة الناشر على mr-apps) ---- */
+const GEN_MAP = { battery: 'battery', panel: 'panel', hvac: 'hvac', loads: 'cable' };
+const GEN_API = 'https://mr-apps.pages.dev/api/issue';
+function genBox(pid) {
+  const app = pid === 'attend' ? 'attendance' : GEN_MAP[pid];
+  if (!app) return '';
+  return `<h2>🔑 مولّد كود التفعيل</h2>
+  <div class="kv" style="padding:12px 14px">
+    <p class="sub" style="margin:0 0 8px">اكتب كود الجهاز اللي البرنامج عرضه، والكود هيتولد على طول.</p>
+    <input id="gen-${app}" placeholder="XXXX-XXXX" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #cfd6e6;font-family:inherit;direction:ltr;text-align:center;letter-spacing:1px">
+    <button type="button" onclick="MR_GEN('${app}')" style="width:100%;margin-top:8px;padding:11px;border:0;border-radius:10px;background:#d9a62e;color:#141821;font-weight:800;font-family:inherit;cursor:pointer">اطلع الكود</button>
+    <div id="genmsg-${app}" style="min-height:16px;font-size:12px;color:#b3261e;margin-top:6px"></div>
+    <div id="genout-${app}"></div>
+  </div>`;
+}
+window.MR_COPY = function (el) { try { navigator.clipboard.writeText(el.getAttribute('data-code')); el.textContent = 'اتنسخ ✓'; } catch (e) {} };
+window.MR_GEN = async function (app) {
+  const inp = document.getElementById('gen-' + app), msg = document.getElementById('genmsg-' + app), out = document.getElementById('genout-' + app);
+  if (!inp || !out) return;
+  const dev = String(inp.value || '').trim();
+  out.innerHTML = ''; msg.textContent = '';
+  if (!dev) { msg.textContent = 'اكتب كود الجهاز الأول'; return; }
+  let tok = '';
+  try { const s = await sb.auth.getSession(); tok = (s && s.data && s.data.session && s.data.session.access_token) || ''; } catch (e) {}
+  if (!tok) { msg.textContent = 'الجلسة خلصت — اعمل دخول تاني'; return; }
+  msg.textContent = '...';
+  try {
+    const r = await fetch(GEN_API, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ app: app, dev: dev }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { msg.textContent = 'الجلسة مش مقبولة — اعمل دخول تاني'; return; }
+    if (r.status === 403) { msg.textContent = 'الخدمة مش متاحة للنطاق ده'; return; }
+    if (!r.ok || !j.ok) { msg.textContent = 'مقدرتش أطلع الكود: ' + (j.error || r.status); return; }
+    msg.textContent = '';
+    out.innerHTML = '<div style="margin-top:8px;font-family:monospace;font-size:12.5px;word-break:break-all;background:#eef7ef;border:1px solid #b9e0c1;border-radius:10px;padding:10px;direction:ltr;text-align:start">' + j.code + '</div>' +
+      '<button type="button" data-code="' + j.code + '" onclick="MR_COPY(this)" style="margin-top:6px;width:100%;padding:9px;border:1px solid #cfd6e6;border-radius:10px;background:#fff;font-family:inherit;cursor:pointer">انسخ الكود</button>';
+  } catch (e) { msg.textContent = 'مشكلة في الاتصال: ' + (e.message || e); }
+};
+
 function viewReleases(id) {
   const p = programsById()[id];
   if (!p) return `<div class="empty">البرنامج مش موجود</div>${backBtn('#/apps')}`;
@@ -1447,6 +1485,7 @@ function viewReleases(id) {
   <h2>⬇️ الإصدار واللينكات</h2>
   ${MAN.err ? `<p class="sub">${esc(MAN.err)}</p>` : ''}
   ${files.length ? `<div class="btns">${files.map(fileRow).join('')}</div>` : `<div class="empty">مفيش ملفات مسجلة لسه</div>`}
+  ${genBox(id)}
   <h2 id="history">🗂️ سجل الإصدارات</h2>
   ${hist.length ? `<div class="rows">
       ${visible.map(historyRow).join('')}
@@ -2532,7 +2571,7 @@ function viewClientSection(appId, cid, sec) {
     const aVer = latVer(manVersion(am) || c.android_ver || '');
     if (c.android_href) links.push(`<a class="dl" href="${esc(aHref)}"${/[?&]download=/i.test(aHref) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">⬇️</span><span class="dl-tx"><b>${esc(c.android_label || 'نسخة العميل — أندرويد')}${aVer ? ' — الإصدار ' + esc(aVer) : ''}</b><small>${esc(manCode(am) ? 'vc' + manCode(am) : '')}</small></span><span class="chev">›</span></a>`);
     if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(deskVer(p))}</small></span><span class="chev">›</span></a>`);
-    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}`;
+    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}${genBox(appId === 'attend' && cid === 'mragab' ? 'attend' : '')}`;
   }
 
   if (sec === 'server') {
