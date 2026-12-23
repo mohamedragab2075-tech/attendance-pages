@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.133';
+const HUB_VER = 'V.134';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1429,10 +1429,10 @@ function historyRow(h) {
 }
 
 /* ---- مولّد كود التفعيل (خدمة الناشر على mr-apps) ---- */
-const GEN_MAP = { battery: 'battery', panel: 'panel', hvac: 'hvac', loads: 'cable' };
+const GEN_MAP = { battery: 'battery', panel: 'panel', hvac: 'hvac', loads: 'cable', attendance: 'attendance' };
 const GEN_API = 'https://mr-apps.pages.dev/api/issue';
 function genBox(pid) {
-  const app = pid === 'attend' ? 'attendance' : GEN_MAP[pid];
+  const app = GEN_MAP[pid];
   if (!app) return '';
   return `<h2>🔑 مولّد كود التفعيل</h2>
   <div class="kv" style="padding:12px 14px">
@@ -2571,7 +2571,7 @@ function viewClientSection(appId, cid, sec) {
     const aVer = latVer(manVersion(am) || c.android_ver || '');
     if (c.android_href) links.push(`<a class="dl" href="${esc(aHref)}"${/[?&]download=/i.test(aHref) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">⬇️</span><span class="dl-tx"><b>${esc(c.android_label || 'نسخة العميل — أندرويد')}${aVer ? ' — الإصدار ' + esc(aVer) : ''}</b><small>${esc(manCode(am) ? 'vc' + manCode(am) : '')}</small></span><span class="chev">›</span></a>`);
     if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(deskVer(p))}</small></span><span class="chev">›</span></a>`);
-    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}${genBox(appId === 'attend' && cid === 'mragab' ? 'attend' : '')}`;
+    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}${genBox(cid === 'mragab' ? 'attendance' : '')}`;
   }
 
   if (sec === 'server') {
