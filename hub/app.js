@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.135';
+const HUB_VER = 'V.136';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -506,7 +506,7 @@ function go(path) { location.hash = path; }
 
 /* ===== أيقونة التاب: أيقونة البرنامج نفسه ===== */
 // أسماء ملفات الأيقونات المنشورة في hub/icons/ — واحدة لكل برنامج
-const FAV_BASE = 'https://jgrkewdoaihetmzihcbu.supabase.co/storage/v1/object/public/app-dist/icons/';
+const FAV_BASE = 'https://oukcgyajfvhxkliuaxpm.supabase.co/storage/v1/object/public/app-dist/icons/';
 // أيقونات البرامج على تخزين مشروع الهب — كل برنامج: 32 (التاب) · 180 (أيفون) · 192 · 512
 const FAVICONS = {
   attend:  { 32: FAV_BASE + 'attend-32.png',  180: FAV_BASE + 'attend-180.png',  192: FAV_BASE + 'attend-192.png',  512: FAV_BASE + 'attend-512.png' },
@@ -1231,8 +1231,8 @@ async function loadManifests() {
     } catch (e) { /* السيرفر وقع — بنكمّل من اللقطة */ }
     return await snapMan(url);
   };
-  MAN.owner = await get(distUrl('https://jgrkewdoaihetmzihcbu.supabase.co', 'attendance.json'));
-  MAN.client = await get(distUrl('https://jgrkewdoaihetmzihcbu.supabase.co', 'attendance-client.json'));
+  MAN.owner = await get(distUrl('https://oukcgyajfvhxkliuaxpm.supabase.co', 'attendance.json'));
+  MAN.client = await get(distUrl('https://oukcgyajfvhxkliuaxpm.supabase.co', 'attendance-client.json'));
   MAN.err = MAN.owner ? '' : 'مقدرتش أقرا ملف التحديث دلوقتي — اللينكات دي احتياطية.';
   MAN.byClient = {};
   for (const c of (D.clients || [])) {
