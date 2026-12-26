@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.138';
+const HUB_VER = 'V.139';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1433,7 +1433,7 @@ function historyRow(h) {
 }
 
 /* ---- مولّد كود التفعيل (خدمة الناشر على mr-apps) ---- */
-const GEN_MAP = { battery: 'battery', panel: 'panel', hvac: 'hvac', loads: 'cable', attendance: 'attendance' };
+const GEN_MAP = { battery: 'battery', panel: 'panel', hvac: 'hvac', loads: 'cable', attendance: 'attendance', stock: 'stock' };
 const GEN_API = 'https://mr-apps.pages.dev/api/issue';
 function genBox(pid) {
   const app = GEN_MAP[pid];
@@ -2395,23 +2395,32 @@ async function loadDevices(box, appId, cid, flash) {
     const argErr = (e) => /p_name|argument|schema cache|function|404/i.test(String((e && e.message) || e));
     const missingFn = (e) => /PGRST202|not find|does not exist|404/i.test(String((e && e.message) || e));
     let res = null; let note = '';
+    // بنجرّب بالترتيب: الدالة الحديثة بمفتاح التحكم، وبعدها نسخة الأدمن، وآخر حل الدالة القديمة اللي بتاخد المفتاح العام بس.
+    const NAME_NOTE = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
+    const attempts = [
+      ['app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore, p_name: nm }, ''],
+      ['app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore }, NAME_NOTE],
+      ['app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore, p_name: nm }, ''],
+      ['app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore }, NAME_NOTE],
+      ['app_act_issue', { p_app: actApp, p_device: dev }, NAME_NOTE],
+    ];
+    let lastErr = null;
     try {
-      try {
-        res = await clientRpc(c, 'app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
-      } catch (e1) {
-        if (missingFn(e1)) {
-          try {
-            res = await clientRpc(c, 'app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
-          } catch (e2) {
-            if (!argErr(e2)) throw e2;
-            res = await clientRpc(c, 'app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore });
-            note = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
-          }
-        } else if (argErr(e1)) {
-          res = await clientRpc(c, 'app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore });
-          note = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
-        } else throw e1;
+      for (const [fn, args, nt] of attempts) {
+        try {
+          const r0 = await clientRpc(c, fn, args);
+          const root0 = Array.isArray(r0) ? (r0[0] || {}) : (r0 || {});
+          const got0 = devField(root0, ['code', 'activation_code', 'act_code', 'p_code']);
+          if (got0) { res = r0; note = nt; break; }
+          if (root0 && root0.ok === false && /auth|key|مقبول/i.test(String(root0.error || ''))) { lastErr = new Error(String(root0.error)); continue; }
+          res = r0; note = nt; break;
+        } catch (e) {
+          lastErr = e;
+          const m = String((e && e.message) || '');
+          if (!/PGRST202|not find|does not exist|404|auth|مقبول|invalid|bad_key|jwt/i.test(m)) throw e;
+        }
       }
+      if (!res) throw (lastErr || new Error('issue_failed'));
       const root2 = Array.isArray(res) ? (res[0] || {}) : (res || {});
       const got = devField(root2, ['code', 'activation_code', 'act_code', 'p_code']);
       out.innerHTML = got
@@ -2588,7 +2597,7 @@ function viewClientSection(appId, cid, sec) {
     const aVer = latVer(manVersion(am) || c.android_ver || '');
     if (c.android_href) links.push(`<a class="dl" href="${esc(aHref)}"${/[?&]download=/i.test(aHref) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">⬇️</span><span class="dl-tx"><b>${esc(c.android_label || 'نسخة العميل — أندرويد')}${aVer ? ' — الإصدار ' + esc(aVer) : ''}</b><small>${esc(manCode(am) ? 'vc' + manCode(am) : '')}</small></span><span class="chev">›</span></a>`);
     if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(deskVer(p))}</small></span><span class="chev">›</span></a>`);
-    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}${genBox(c.program_id === 'attend' ? 'attendance' : '')}`;
+    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}${genBox(c.program_id === 'attend' ? 'attendance' : (c.program_id || ''))}`;
   }
 
   if (sec === 'server') {
