@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.136';
+const HUB_VER = 'V.137';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -2766,7 +2766,7 @@ function viewProject(id) {
     return `<div data-peitem="${esc(ref)}" style="${hid ? 'opacity:.5' : ''}">${projBlock(b)}${hid ? pill('mute', 'مخفي') : ''}${peCtl('block', ref)}</div>`;
   }).join('')}</div>
   ${pfBlock(p.id)}
-  ${ver ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(String(ver).replace(/^الإصدار الحالي:?\s*/, ''))}</small></span></div>` : (p.badge ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(p.badge)}</small></span></div>` : '')}`;
+  ${ver ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${String(ver).replace(/^الإصدار الحالي:?\s*/, '')}</small></span></div>` : (p.badge ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(p.badge)}</small></span></div>` : '')}`;
 }
 
 /* ============ كلمات السر ============ */
