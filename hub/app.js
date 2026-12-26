@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.137';
+const HUB_VER = 'V.138';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1735,6 +1735,19 @@ async function saveClientKeys(cid, patch) {
 
 function renderLink(box, appId, cid, note, bad) {
   const c = clientsById()[cid] || {};
+  // في وضع النسخة المحفوظة المفاتيح بتتشال من الداتا، فالحالة «مش مربوط» مش حقيقية — بنقول للمستخدم يدخل.
+  if (SNAPMODE) {
+    box.innerHTML = `
+    <div class="kv">${kvRow('حالة الربط', 'محتاج دخول')}</div>
+    <h2>ربط الترخيص</h2>
+    <p class="sub">الصفحة دي مفتوحة من نسخة محفوظة، والمفاتيح مش بتتحفظ في النسخة المحفوظة. اعمل دخول الأول عشان تشوف حالة الربط الحقيقية وتصدر أكواد التفعيل.</p>
+    <div style="height:12px"></div>
+    <button class="btn" id="lk-login" type="button">دخول</button>
+    <div id="lk-msg"></div>`;
+    const lb = box.querySelector('#lk-login');
+    if (lb) lb.onclick = () => { FORCE_LOGIN = true; render(); };
+    return;
+  }
   const hasAnon = !!(c.anon_key && String(c.anon_key).trim());
   const hasCk = !!(c.control_key && String(c.control_key).trim());
   const linkState = bad ? 'المفتاح مش مقبول' : ((hasCk && hasAnon && c.server_url) ? 'مربوط' : 'مش مربوط');
@@ -2575,7 +2588,7 @@ function viewClientSection(appId, cid, sec) {
     const aVer = latVer(manVersion(am) || c.android_ver || '');
     if (c.android_href) links.push(`<a class="dl" href="${esc(aHref)}"${/[?&]download=/i.test(aHref) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">⬇️</span><span class="dl-tx"><b>${esc(c.android_label || 'نسخة العميل — أندرويد')}${aVer ? ' — الإصدار ' + esc(aVer) : ''}</b><small>${esc(manCode(am) ? 'vc' + manCode(am) : '')}</small></span><span class="chev">›</span></a>`);
     if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(deskVer(p))}</small></span><span class="chev">›</span></a>`);
-    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}${genBox(cid === 'mragab' ? 'attendance' : '')}`;
+    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}${genBox(c.program_id === 'attend' ? 'attendance' : '')}`;
   }
 
   if (sec === 'server') {
