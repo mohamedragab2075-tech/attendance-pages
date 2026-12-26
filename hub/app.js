@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.142';
+const HUB_VER = 'V.143';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1303,7 +1303,7 @@ function projVer(p) {
   const ands = rows.filter((f) => /أندرويد/.test(String(f.platform || '')));
   // ممكن يكون فيه أكتر من صف أندرويد (لينك مباشر ولينك قصير)، فبنختار اللي ليه مانيفست فعلي
   const and = ands.find((f) => MAN.byFile[f.id]) || ands.find((f) => fileManUrl(f.href)) || ands[0] || null;
-  const win = rows.find((f) => /ويندوز/.test(String(f.platform || '')));
+  const win = rows.find((f) => /ويندوز|كمبيوتر|متصفح|ويب/.test(String(f.platform || '')));
   if (!and && !win) return null;
   return { and: and || null, win: win || null, man: and ? (MAN.byFile[and.id] || null) : null, winVer: win ? latVer(String(win.ver || '').trim()) : '' };
 }
@@ -1537,7 +1537,7 @@ function deskVer(p) {
   const pid = p && (p.app_id || p.id);
   const rows = (D.files || []).filter((f) => f.program_id === pid);
   const d = rows.find((f) => /متصفح/.test(String(f.platform || '')))
-    || rows.find((f) => /ويندوز/.test(String(f.platform || '')))
+    || rows.find((f) => /ويندوز|كمبيوتر|متصفح|ويب/.test(String(f.platform || '')))
     || rows.find((f) => /ويب/.test(String(f.platform || '')))
     || rows.find((f) => /كمبيوتر/.test(String(f.platform || '')));
   return d ? fileVerInfo(d).ver : '';
