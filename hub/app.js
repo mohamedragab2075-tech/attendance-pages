@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.139';
+const HUB_VER = 'V.142';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -2395,32 +2395,23 @@ async function loadDevices(box, appId, cid, flash) {
     const argErr = (e) => /p_name|argument|schema cache|function|404/i.test(String((e && e.message) || e));
     const missingFn = (e) => /PGRST202|not find|does not exist|404/i.test(String((e && e.message) || e));
     let res = null; let note = '';
-    // بنجرّب بالترتيب: الدالة الحديثة بمفتاح التحكم، وبعدها نسخة الأدمن، وآخر حل الدالة القديمة اللي بتاخد المفتاح العام بس.
-    const NAME_NOTE = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
-    const attempts = [
-      ['app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore, p_name: nm }, ''],
-      ['app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore }, NAME_NOTE],
-      ['app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore, p_name: nm }, ''],
-      ['app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore }, NAME_NOTE],
-      ['app_act_issue', { p_app: actApp, p_device: dev }, NAME_NOTE],
-    ];
-    let lastErr = null;
     try {
-      for (const [fn, args, nt] of attempts) {
-        try {
-          const r0 = await clientRpc(c, fn, args);
-          const root0 = Array.isArray(r0) ? (r0[0] || {}) : (r0 || {});
-          const got0 = devField(root0, ['code', 'activation_code', 'act_code', 'p_code']);
-          if (got0) { res = r0; note = nt; break; }
-          if (root0 && root0.ok === false && /auth|key|مقبول/i.test(String(root0.error || ''))) { lastErr = new Error(String(root0.error)); continue; }
-          res = r0; note = nt; break;
-        } catch (e) {
-          lastErr = e;
-          const m = String((e && e.message) || '');
-          if (!/PGRST202|not find|does not exist|404|auth|مقبول|invalid|bad_key|jwt/i.test(m)) throw e;
-        }
+      try {
+        res = await clientRpc(c, 'app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
+      } catch (e1) {
+        if (missingFn(e1)) {
+          try {
+            res = await clientRpc(c, 'app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore, p_name: nm });
+          } catch (e2) {
+            if (!argErr(e2)) throw e2;
+            res = await clientRpc(c, 'app_act_issue_admin', { p_app: actApp, p_token: c.control_key, p_device: dev, p_restore: restore });
+            note = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
+          }
+        } else if (argErr(e1)) {
+          res = await clientRpc(c, 'app_client_act_issue', { p_app: actApp, p_key: c.control_key, p_device: dev, p_restore: restore });
+          note = '<p class="solo">الاسم مش هيتحفظ لحد ما يتحدّث سيرفر العميل — الكود صدر عادي.</p>';
+        } else throw e1;
       }
-      if (!res) throw (lastErr || new Error('issue_failed'));
       const root2 = Array.isArray(res) ? (res[0] || {}) : (res || {});
       const got = devField(root2, ['code', 'activation_code', 'act_code', 'p_code']);
       out.innerHTML = got
@@ -2978,7 +2969,11 @@ document.addEventListener('click', (ev) => {
   b.setAttribute('aria-label', show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر');
 });
 
+// أخطاء الصلاحية/الجلسة مش خطأ صفحة — بتتعامل في مسار الدخول بدل ما تطلع شريط أحمر.
+const isAuthErr = (e) => /42501|permission denied|401|invalid api key|jwt|الجلسة/i.test(String((e && (e.message || e)) || e || ''));
+
 function showJsError(txt) {
+  if (isAuthErr(txt)) return;
   try {
     let b = document.getElementById('js-err');
     if (!b) {
@@ -2992,6 +2987,14 @@ function showJsError(txt) {
 }
 window.addEventListener('error', (e) => showJsError((e && e.message) || ''));
 window.addEventListener('unhandledrejection', (e) => showJsError(((e && e.reason && (e.reason.message || e.reason)) || '')));
+
+async function authLost() {
+  try { await sb.auth.signOut(); } catch (e) { /* الجلسة ميتة أصلًا */ }
+  session = null;
+  try { localStorage.removeItem('sb-oukcgyajfvhxkliuaxpm-auth-token'); } catch (e) { /* ignore */ }
+  FORCE_LOGIN = true;
+  renderLogin('الجلسة خلصت — اعمل دخول تاني عشان تشوف الداتا الحية. الصفحة كانت بتقرا نسخة محفوظة.');
+}
 
 async function boot() {
   const bad = urlAuthError();
@@ -3028,6 +3031,7 @@ async function boot() {
       await loadAppup();
     } else {
       try { await loadAll(); } catch (e) {
+        if (isAuthErr(e)) { await authLost(); return; }
         if (!(await loadSnapshot() && applySnapshot())) {
           $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>`;
           return;
@@ -3046,7 +3050,7 @@ async function boot() {
     if (event === 'PASSWORD_RECOVERY') { renderSetPassword(); return; }
     if (!session) { if (SNAPMODE && !FORCE_LOGIN) return; renderLogin(); return; }
     FORCE_LOGIN = false;
-    if (!D.programs.length) { try { await loadAll(); } catch (e) { /* ignore */ } }
+    if (!D.programs.length) { try { await loadAll(); } catch (e) { if (isAuthErr(e)) { await authLost(); return; } } }
     loadServer();
     loadBackups();
     render();
