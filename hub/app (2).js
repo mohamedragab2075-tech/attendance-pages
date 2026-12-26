@@ -4,7 +4,20 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const CFG = window.HUB_CONFIG || {};
 const INIT_HASH = location.hash || '';
 const IS_RECOVERY = /type=recovery/.test(INIT_HASH);
-const sb = createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+/* اختبار الاحتياطي: ?snaptest=1 بيحاكي 402 على كل طلبات سوبابيز، و?snaptest=1&snaponly=1 بيقرا اللقطة بس */
+const TEST_SNAPTEST = /[?&]snaptest=1/.test(location.search);
+const TEST_SNAPONLY = /[?&]snaponly=1/.test(location.search);
+const sb = createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }, global: { fetch: (i, n) => window.fetch(i, n) } });
+if (TEST_SNAPTEST) {
+  const _realFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const u = String((input && input.url) || input || '');
+    if (CFG.url && u.indexOf(CFG.url) === 0 && u.indexOf('/auth/v1/') < 0) {
+      return Promise.resolve(new Response(JSON.stringify({ message: 'Payment Required', code: '402' }), { status: 402, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return _realFetch(input, init);
+  };
+}
 
 const AR = '٠١٢٣٤٥٦٧٨٩';
 const ar = (n) => String(n).replace(/[0-9]/g, (d) => AR[+d]);
@@ -14,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '١٩ ديسمبر، ٧:٢٠ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٧ و٢٠ دقيقة بعد العصر (١٩ ديسمبر)';
+const BUILD_STAMP = '٢٢ ديسمبر، ٤:٢٥ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٤ و٢٥ دقيقة مساءً (٢٢ ديسمبر)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -268,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.119';
+const HUB_VER = 'V.140';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -305,11 +318,99 @@ function cacheClear() {
 function dataLine() {
   if (!DATA_AT) return '';
   const when = arClock(new Date(DATA_AT).toISOString());
+  if (SNAPMODE) return `<div class="dline"><span>البيانات من نسخة محفوظة — مش الداتا الحية (آخر تحديث ${esc(when)})</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
   return `<div class="dline"><span>آخر تحديث للبيانات ${esc(when)}</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
 }
 
 const bySort = (a, b) => (a.sort || 0) - (b.sort || 0);
 const groupBy = (arr, key) => arr.reduce((m, x) => ((m[x[key]] = m[x[key]] || []).push(x), m), {});
+
+/* ============ لقطة بيانات ثابتة: الصفحة تشتغل لو سوبابيز وقف (402) أو النت قطع ============ */
+const SNAP_URL = 'snap.json';
+const SNAP = { ok: false, tried: false, at: '', ver: '', manRaw: {}, fileDate: {}, data: null };
+const SNAP_MSG = 'السيرفر مقفول مؤقتًا — جرّب بعد ٢ يناير';
+const DEV_KEY = 'hubDeviceV1';
+let SNAPMODE = false;
+let FORCE_LOGIN = false;
+
+async function loadSnapshot() {
+  if (SNAP.ok) return true;
+  if (SNAP.tried) return false;
+  SNAP.tried = true;
+  try {
+    const r = await fetch(SNAP_URL + '?cb=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (!j || !j.tables) return false;
+    SNAP.data = j;
+    SNAP.ok = true;
+    SNAP.at = j.built_at || '';
+    SNAP.ver = j.ver || '';
+    SNAP.manRaw = j.man_raw || {};
+    SNAP.fileDate = j.file_date || {};
+    return true;
+  } catch (e) { return false; }
+}
+async function snapMan(url) {
+  const u = String(url || '').split('?')[0];
+  if (!u) return null;
+  if (SNAP.manRaw[u]) return SNAP.manRaw[u];
+  await loadSnapshot();
+  return SNAP.manRaw[u] || null;
+}
+async function snapAppup() {
+  await loadSnapshot();
+  const a = SNAP.data && SNAP.data.appup;
+  return a && a.rows ? a.rows : null;
+}
+/* مفاتيح العملاء (anon/control) مش بتتحط في اللقطة — بتتشال قبل التوليد وبرضه عند القراءة */
+function stripSecrets(list) {
+  return (list || []).map((c) => {
+    const o = Object.assign({}, c);
+    delete o.anon_key; delete o.control_key;
+    return o;
+  });
+}
+function applySnapshot() {
+  if (!SNAP.ok) return false;
+  const t = (SNAP.data && SNAP.data.tables) || {};
+  ['programs', 'files', 'history', 'clients', 'channels', 'stats', 'videos', 'projects', 'pe', 'sites', 'changelog'].forEach((k) => {
+    D[k] = Array.isArray(t[k]) ? t[k] : [];
+  });
+  D.clients = stripSecrets(D.clients);
+  D.meta = t.meta || {};
+  D.secrets = [];
+  const m = (SNAP.data && SNAP.data.man) || {};
+  MAN.owner = m.owner || null;
+  MAN.client = m.client || null;
+  MAN.byClient = m.byClient || {};
+  MAN.byFile = m.byFile || {};
+  MAN.fileDate = SNAP.fileDate || m.fileDate || {};
+  MAN.err = '';
+  const a = SNAP.data && SNAP.data.appup;
+  if (a && a.rows) { APPUP.rows = a.rows; APPUP.ok = true; APPUP.err = ''; }
+  LOADED = true;
+  LOADING = false;
+  DATA_AT = SNAP.at ? new Date(SNAP.at).getTime() : Date.now();
+  SNAPMODE = true;
+  return true;
+}
+function snapErr(msg) {
+  const m = String(msg || '');
+  return /402|payment required|quota|egress|exceed|restricted/i.test(m) ? SNAP_MSG : '';
+}
+function snapToast(msg) {
+  let el = document.getElementById('snaptoast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'snaptoast';
+    el.style.cssText = 'position:fixed;inset-inline:16px;bottom:16px;z-index:99;background:#1f2937;color:#fff;padding:12px 14px;border-radius:12px;font:14px/1.5 inherit;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg || SNAP_MSG;
+  clearTimeout(window.__snapToastT);
+  window.__snapToastT = setTimeout(() => { try { el.remove(); } catch (e) {} }, 6000);
+}
 
 async function loadAll() {
   LOADING = true;
@@ -360,6 +461,7 @@ function header() {
     </div>
     <div class="grow"></div>
     <button class="btn-ghost" id="chpw" type="button">تغيير كلمة السر</button>
+    ${SNAPMODE ? '<button class="btn-ghost" id="snapLogin" type="button">دخول</button>' : ''}
     <button class="btn-ghost" id="logout" type="button">خروج</button>
   </div></header>`;
 }
@@ -401,9 +503,45 @@ function parse() {
 
 function go(path) { location.hash = path; }
 
+
+/* ===== أيقونة التاب: أيقونة البرنامج نفسه ===== */
+// أسماء ملفات الأيقونات المنشورة في hub/icons/ — واحدة لكل برنامج
+const FAV_BASE = 'https://oukcgyajfvhxkliuaxpm.supabase.co/storage/v1/object/public/app-dist/icons/';
+// أيقونات البرامج على تخزين مشروع الهب — كل برنامج: 32 (التاب) · 180 (أيفون) · 192 · 512
+const FAVICONS = {
+  attend:  { 32: FAV_BASE + 'attend-32.png',  180: FAV_BASE + 'attend-180.png',  192: FAV_BASE + 'attend-192.png',  512: FAV_BASE + 'attend-512.png' },
+  stock:   { 32: FAV_BASE + 'stock-32.png',   180: FAV_BASE + 'stock-180.png',   192: FAV_BASE + 'stock-192.png',   512: FAV_BASE + 'stock-512.png' },
+  aida:    { 32: FAV_BASE + 'aida-32.png',    180: FAV_BASE + 'aida-180.png',    192: FAV_BASE + 'aida-192.png',    512: FAV_BASE + 'aida-512.png' },
+  loads:   { 32: FAV_BASE + 'loads-32.png',   180: FAV_BASE + 'loads-180.png',   192: FAV_BASE + 'loads-192.png',   512: FAV_BASE + 'loads-512.png' },
+  hvac:    { 32: FAV_BASE + 'hvac-32.png',    180: FAV_BASE + 'hvac-180.png',    192: FAV_BASE + 'hvac-192.png',    512: FAV_BASE + 'hvac-512.png' },
+  panel:   { 32: FAV_BASE + 'panel-32.png',   180: FAV_BASE + 'panel-180.png',   192: FAV_BASE + 'panel-192.png',   512: FAV_BASE + 'panel-512.png' },
+  battery: { 32: FAV_BASE + 'battery-32.png', 180: FAV_BASE + 'battery-180.png', 192: FAV_BASE + 'battery-192.png', 512: FAV_BASE + 'battery-512.png' },
+  bundle:  { 32: FAV_BASE + 'bundle-32.png',  180: FAV_BASE + 'bundle-180.png',  192: FAV_BASE + 'bundle-192.png',  512: FAV_BASE + 'bundle-512.png' },
+};
+function applyFavicon(pid) {
+  const set = (rel, sizes, href, type) => {
+    const sel = 'link[rel="' + rel + '"]' + (sizes ? '[sizes="' + sizes + '"]' : '');
+    let el = document.head.querySelector(sel);
+    if (!el) {
+      el = document.createElement('link');
+      el.rel = rel;
+      if (sizes) el.sizes = sizes;
+      if (type) el.type = type;
+      document.head.appendChild(el);
+    }
+    if (el.getAttribute('href') !== href) el.setAttribute('href', href);
+  };
+  const ic = (pid && FAVICONS[pid]) ? FAVICONS[pid] : null;
+  set('icon', '32x32', ic ? ic[32] : 'icon-192.png', 'image/png');
+  set('icon', '192x192', ic ? ic[192] : 'icon-192.png', 'image/png');
+  set('icon', '512x512', ic ? ic[512] : 'icon-192.png', 'image/png');
+  set('apple-touch-icon', '180x180', ic ? ic[180] : 'apple-touch-icon-180.png', 'image/png');
+}
+
 function render() {
-  if (!session) { renderLogin(); return; }
+  if (!session && (!SNAPMODE || FORCE_LOGIN)) { renderLogin(); return; }
   const p = parse();
+  try { applyFavicon(p[0] === 'apps' && p[1] ? p[1] : null); } catch (e) { /* الأيقونة مش أساسية */ }
   let html;
   try {
     if (p.length === 0) html = viewHome();
@@ -442,7 +580,9 @@ function render() {
 
 function bind() {
   const lo = document.getElementById('logout');
-  if (lo) lo.onclick = async () => { await sb.auth.signOut(); };
+  if (lo) lo.onclick = async () => { try { await sb.auth.signOut(); } catch (e) { /* مفيش جلسة على المشروع الجديد */ } FORCE_LOGIN = true; render(); };
+  const sl = document.getElementById('snapLogin');
+  if (sl) sl.onclick = () => { FORCE_LOGIN = true; render(); };
   const cp = document.getElementById('chpw');
   if (cp) cp.onclick = () => go('#/password');
   bindChangePassword();
@@ -705,7 +845,9 @@ function peVisible(kind, refs) {
     .map((x) => x.r);
 }
 async function peSet(kind, ref, patch) {
-  await sb.from('hub_page_elements').upsert({ id: kind + ':' + ref, kind, ref_id: ref, ...patch }, { onConflict: 'id' });
+  if (SNAPMODE) { snapToast(); return; }
+  const r = await sb.from('hub_page_elements').upsert({ id: kind + ':' + ref, kind, ref_id: ref, ...patch }, { onConflict: 'id' });
+  if (r && r.error) snapToast(snapErr(r.error.message) || r.error.message);
 }
 async function peMove(kind, refs, ref, dir) {
   const i = refs.indexOf(ref);
@@ -713,7 +855,9 @@ async function peMove(kind, refs, ref, dir) {
   if (i < 0 || j < 0 || j >= refs.length) return;
   const arr = refs.slice();
   const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
-  await sb.from('hub_page_elements').upsert(arr.map((r, k) => ({ id: kind + ':' + r, kind, ref_id: r, sort: (k + 1) * 10 })), { onConflict: 'id' });
+  if (SNAPMODE) { snapToast(); return; }
+  const rr = await sb.from('hub_page_elements').upsert(arr.map((r, k) => ({ id: kind + ':' + r, kind, ref_id: r, sort: (k + 1) * 10 })), { onConflict: 'id' });
+  if (rr && rr.error) snapToast(snapErr(rr.error.message) || rr.error.message);
 }
 function peCtl(kind, ref) {
   if (!EDIT.on) return '';
@@ -995,7 +1139,9 @@ async function loadAppup() {
     (rows || []).forEach((x) => { if (x && x.id) map[x.id] = x; });
     APPUP.rows = map; APPUP.ok = true; APPUP.err = '';
   } catch (e) {
-    APPUP.ok = false; APPUP.err = String((e && e.message) || e);
+    const a = await snapAppup();
+    if (a) { APPUP.rows = a; APPUP.ok = true; APPUP.err = ''; }
+    else { APPUP.ok = false; APPUP.err = String((e && e.message) || e); }
   }
 }
 
@@ -1077,12 +1223,16 @@ async function loadManifests() {
     if (!url) return null;
     try {
       const r = await fetch(url + '?cb=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) return null;
-      return await r.json();
-    } catch (e) { return null; }
+      if (r.ok) {
+        const j = await r.json();
+        SNAP.manRaw[String(url).split('?')[0]] = j;
+        return j;
+      }
+    } catch (e) { /* السيرفر وقع — بنكمّل من اللقطة */ }
+    return await snapMan(url);
   };
-  MAN.owner = await get(distUrl('https://jgrkewdoaihetmzihcbu.supabase.co', 'attendance.json'));
-  MAN.client = await get(distUrl('https://jgrkewdoaihetmzihcbu.supabase.co', 'attendance-client.json'));
+  MAN.owner = await get(distUrl('https://oukcgyajfvhxkliuaxpm.supabase.co', 'attendance.json'));
+  MAN.client = await get(distUrl('https://oukcgyajfvhxkliuaxpm.supabase.co', 'attendance-client.json'));
   MAN.err = MAN.owner ? '' : 'مقدرتش أقرا ملف التحديث دلوقتي — اللينكات دي احتياطية.';
   MAN.byClient = {};
   for (const c of (D.clients || [])) {
@@ -1121,12 +1271,15 @@ async function loadProjectVersions() {
     try {
       const r = await fetch(u + '?cb=' + Date.now(), { cache: 'no-store' });
       MAN.byFile[f.id] = r.ok ? await r.json() : null;
+      if (MAN.byFile[f.id]) SNAP.manRaw[String(u).split('?')[0]] = MAN.byFile[f.id];
     } catch (e) { MAN.byFile[f.id] = null; }
+    if (!MAN.byFile[f.id]) MAN.byFile[f.id] = await snapMan(u);
     try {
       const h = await fetch(String(f.href).split('?')[0], { method: 'HEAD', cache: 'no-store' });
       const lm = h.headers.get('last-modified');
       MAN.fileDate[f.id] = lm ? new Date(lm) : null;
     } catch (e) { MAN.fileDate[f.id] = null; }
+    if (!MAN.fileDate[f.id] && SNAP.fileDate[f.id]) MAN.fileDate[f.id] = new Date(SNAP.fileDate[f.id]);
   }));
 }
 
@@ -1235,9 +1388,16 @@ function shortFor(url) {
 
 function fileRow(f) {
   const m = manFor(f.href, f.platform);
-  const href = normShort(f.short_href) || manHref(m, f.href);
   const vi = fileVerInfo(f);
   const ver = vi.ver, code = vi.code, unsure = vi.unsure;
+  const rawHref = normShort(f.short_href) || manHref(m, f.href);
+  /* كسر الكاش: تخزين سوبابيز وكلاودفلير بيرجّعوا نسخة قديمة لنفس المسار،
+     فكل لينك ملف بياخد ?v=<رقم البناء> (أو رقم الإصدار لو مفيش بناء) عشان اللي ينزل يبقى النسخة الصح. */
+  const bust = String(code || ver || '')
+    .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+    .replace(/٫/g, '.').replace(/[^\d.]/g, '');
+  const isFileLink = /\.apk(\?|$)/i.test(rawHref.split('?')[0]) || rawHref.indexOf('/app-dist/') >= 0;
+  const href = (bust && isFileLink) ? rawHref + (rawHref.indexOf('?') >= 0 ? '&' : '?') + 'v=' + bust : rawHref;
   const isApk = /\.apk(\?|$)/i.test(href);
   const isDl = isApk || /[?&]download=/i.test(href);
   const icon = isDl ? '⬇️' : '↗️';
@@ -1272,6 +1432,44 @@ function historyRow(h) {
     : `<div class="row"><div class="row-h">${head}</div></div>`;
 }
 
+/* ---- مولّد كود التفعيل (خدمة الناشر على mr-apps) ---- */
+const GEN_MAP = { battery: 'battery', panel: 'panel', hvac: 'hvac', loads: 'cable', attendance: 'attendance', stock: 'stock' };
+const GEN_API = 'https://mr-apps.pages.dev/api/issue';
+function genBox(pid) {
+  const app = GEN_MAP[pid];
+  if (!app) return '';
+  return `<h2>🔑 مولّد كود التفعيل</h2>
+  <div class="kv" style="padding:12px 14px">
+    <p class="sub" style="margin:0 0 8px">اكتب كود الجهاز اللي البرنامج عرضه، والكود هيتولد على طول.</p>
+    <input id="gen-${app}" placeholder="XXXX-XXXX" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #cfd6e6;font-family:inherit;direction:ltr;text-align:center;letter-spacing:1px">
+    <button type="button" onclick="MR_GEN('${app}')" style="width:100%;margin-top:8px;padding:11px;border:0;border-radius:10px;background:#d9a62e;color:#141821;font-weight:800;font-family:inherit;cursor:pointer">اطلع الكود</button>
+    <div id="genmsg-${app}" style="min-height:16px;font-size:12px;color:#b3261e;margin-top:6px"></div>
+    <div id="genout-${app}"></div>
+  </div>`;
+}
+window.MR_COPY = function (el) { try { navigator.clipboard.writeText(el.getAttribute('data-code')); el.textContent = 'اتنسخ ✓'; } catch (e) {} };
+window.MR_GEN = async function (app) {
+  const inp = document.getElementById('gen-' + app), msg = document.getElementById('genmsg-' + app), out = document.getElementById('genout-' + app);
+  if (!inp || !out) return;
+  const dev = String(inp.value || '').trim();
+  out.innerHTML = ''; msg.textContent = '';
+  if (!dev) { msg.textContent = 'اكتب كود الجهاز الأول'; return; }
+  let tok = '';
+  try { const s = await sb.auth.getSession(); tok = (s && s.data && s.data.session && s.data.session.access_token) || ''; } catch (e) {}
+  if (!tok) { msg.textContent = 'الجلسة خلصت — اعمل دخول تاني'; return; }
+  msg.textContent = '...';
+  try {
+    const r = await fetch(GEN_API, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ app: app, dev: dev }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { msg.textContent = 'الجلسة مش مقبولة — اعمل دخول تاني'; return; }
+    if (r.status === 403) { msg.textContent = 'الخدمة مش متاحة للنطاق ده'; return; }
+    if (!r.ok || !j.ok) { msg.textContent = 'مقدرتش أطلع الكود: ' + (j.error || r.status); return; }
+    msg.textContent = '';
+    out.innerHTML = '<div style="margin-top:8px;font-family:monospace;font-size:12.5px;word-break:break-all;background:#eef7ef;border:1px solid #b9e0c1;border-radius:10px;padding:10px;direction:ltr;text-align:start">' + j.code + '</div>' +
+      '<button type="button" data-code="' + j.code + '" onclick="MR_COPY(this)" style="margin-top:6px;width:100%;padding:9px;border:1px solid #cfd6e6;border-radius:10px;background:#fff;font-family:inherit;cursor:pointer">انسخ الكود</button>';
+  } catch (e) { msg.textContent = 'مشكلة في الاتصال: ' + (e.message || e); }
+};
+
 function viewReleases(id) {
   const p = programsById()[id];
   if (!p) return `<div class="empty">البرنامج مش موجود</div>${backBtn('#/apps')}`;
@@ -1291,6 +1489,7 @@ function viewReleases(id) {
   <h2>⬇️ الإصدار واللينكات</h2>
   ${MAN.err ? `<p class="sub">${esc(MAN.err)}</p>` : ''}
   ${files.length ? `<div class="btns">${files.map(fileRow).join('')}</div>` : `<div class="empty">مفيش ملفات مسجلة لسه</div>`}
+  ${genBox(id)}
   <h2 id="history">🗂️ سجل الإصدارات</h2>
   ${hist.length ? `<div class="rows">
       ${visible.map(historyRow).join('')}
@@ -1314,6 +1513,13 @@ function viewAppClients(id) {
       <span class="chev">›</span></a>`).join('')}</div>`
     : `<div class="empty">مفيش عملاء لسه</div>`}`;
 }
+
+/* لينكات زيادة لعميل معيّن (زي نسخة الآيفون) — بتظهر في نفس قسم «لينك البرنامج» جنب الموبايل والكمبيوتر */
+const CLIENT_EXTRA_LINKS = {
+  'palm-city-stock': [
+    { label: 'آيفون (ويب)', hint: 'نسخة تفتح من متصفح الآيفون — مش تطبيق أندرويد', href: 'https://palmcity-stock-iphone.pages.dev/' },
+  ],
+};
 
 const CLIENT_SECTIONS = [
   ['link', '🔗', 'لينك البرنامج', 'لينك الموبايل ولينك الكمبيوتر'],
@@ -1520,14 +1726,28 @@ const devRevoked = (x) => {
 };
 
 async function saveClientKeys(cid, patch) {
+  if (SNAPMODE) throw new Error(SNAP_MSG);
   const { error } = await sb.from('hub_clients').update(patch).eq('id', cid);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(snapErr(error.message) || error.message);
   const { data } = await sb.from('hub_clients').select('*').eq('id', cid).single();
   if (data) { const i = D.clients.findIndex((x) => x.id === cid); if (i >= 0) D.clients[i] = data; }
 }
 
 function renderLink(box, appId, cid, note, bad) {
   const c = clientsById()[cid] || {};
+  // في وضع النسخة المحفوظة المفاتيح بتتشال من الداتا، فالحالة «مش مربوط» مش حقيقية — بنقول للمستخدم يدخل.
+  if (SNAPMODE) {
+    box.innerHTML = `
+    <div class="kv">${kvRow('حالة الربط', 'محتاج دخول')}</div>
+    <h2>ربط الترخيص</h2>
+    <p class="sub">الصفحة دي مفتوحة من نسخة محفوظة، والمفاتيح مش بتتحفظ في النسخة المحفوظة. اعمل دخول الأول عشان تشوف حالة الربط الحقيقية وتصدر أكواد التفعيل.</p>
+    <div style="height:12px"></div>
+    <button class="btn" id="lk-login" type="button">دخول</button>
+    <div id="lk-msg"></div>`;
+    const lb = box.querySelector('#lk-login');
+    if (lb) lb.onclick = () => { FORCE_LOGIN = true; render(); };
+    return;
+  }
   const hasAnon = !!(c.anon_key && String(c.anon_key).trim());
   const hasCk = !!(c.control_key && String(c.control_key).trim());
   const linkState = bad ? 'المفتاح مش مقبول' : ((hasCk && hasAnon && c.server_url) ? 'مربوط' : 'مش مربوط');
@@ -2343,7 +2563,7 @@ function viewClientSection(appId, cid, sec) {
     const mh = fullLink(c.android_short) || fullLink(c.android_href) || manHref(cm.man, c.android_href);
     const wh = fullLink(c.web_href) || String(c.web_href || '');
     const manN = (manNames(c) || [])[0] || '';
-    const manUrl = distUrl(c.server_url, manN);
+    const manUrl = c.id === 'aida' ? '' : distUrl(c.server_url, manN);
     const supRef = (String(c.server_url || '').match(/^https:\/\/([a-z0-9]{15,})\.supabase\.co/i) || [])[1] || '';
     const mail = String(c.email || '').trim();
     const rows = [];
@@ -2351,6 +2571,7 @@ function viewClientSection(appId, cid, sec) {
     const wShort = normShort(c.web_short) || shortFor(wh) || wh;
     rows.push(linkRow('لينك الموبايل — ابعته للعميل', 'تسطيب التطبيق على الموبايل', aShort, aShort));
     rows.push(linkRow('لينك الكمبيوتر — افتح من أي جهاز', 'نسخة تفتح من المتصفح على أي جهاز', wShort, wShort));
+    (CLIENT_EXTRA_LINKS[c.id] || []).forEach((x) => rows.push(linkRow(x.label, x.hint || '', x.href, x.href)));
     if (manUrl) rows.push(`<div class="kv-i" style="opacity:.55;padding:8px 14px"><span style="font-size:11px">ملف الإصدار — الصفحة بتقرا منه، مش بيتبعت لحد</span><b style="font-size:10.5px;font-weight:400;word-break:break-all;direction:ltr;text-align:start">${esc(manUrl)}</b></div>`);
     rows.push(linkRow('إيميل الجيميل', 'إيميل المشروع', mail ? 'mailto:' + mail : '', mail));
     // سيرفر عايدة مستني تحديد السيرفر الصح، فمش بنحط لينك تحتها دلوقتي
@@ -2367,7 +2588,7 @@ function viewClientSection(appId, cid, sec) {
     const aVer = latVer(manVersion(am) || c.android_ver || '');
     if (c.android_href) links.push(`<a class="dl" href="${esc(aHref)}"${/[?&]download=/i.test(aHref) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">⬇️</span><span class="dl-tx"><b>${esc(c.android_label || 'نسخة العميل — أندرويد')}${aVer ? ' — الإصدار ' + esc(aVer) : ''}</b><small>${esc(manCode(am) ? 'vc' + manCode(am) : '')}</small></span><span class="chev">›</span></a>`);
     if (c.web_href) links.push(`<a class="dl" href="${esc(c.web_href)}"${/[?&]download=/i.test(c.web_href) ? '' : ' target="_blank" rel="noopener"'}><span class="ic">↗️</span><span class="dl-tx"><b>${esc(c.web_label || 'نسخة الويب')}</b><small>${esc(deskVer(p))}</small></span><span class="chev">›</span></a>`);
-    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}`;
+    return `${head}${links.length ? `<div class="btns">${links.join('')}</div>` : `<div class="empty">مفيش نسخ مسجلة لسه</div>`}${genBox(c.program_id === 'attend' ? 'attendance' : (c.program_id || ''))}`;
   }
 
   if (sec === 'server') {
@@ -2558,11 +2779,12 @@ function viewProject(id) {
     return `<div data-peitem="${esc(ref)}" style="${hid ? 'opacity:.5' : ''}">${projBlock(b)}${hid ? pill('mute', 'مخفي') : ''}${peCtl('block', ref)}</div>`;
   }).join('')}</div>
   ${pfBlock(p.id)}
-  ${ver ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(String(ver).replace(/^الإصدار الحالي:?\s*/, ''))}</small></span></div>` : (p.badge ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(p.badge)}</small></span></div>` : '')}`;
+  ${ver ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${String(ver).replace(/^الإصدار الحالي:?\s*/, '')}</small></span></div>` : (p.badge ? `<div class="folder foldrow"><span class="ic">🏷️</span><span class="folder-tx"><b>الإصدار الحالي</b><small>${esc(p.badge)}</small></span></div>` : '')}`;
 }
 
 /* ============ كلمات السر ============ */
 function viewPasswords() {
+  if (SNAPMODE) return `${backBtn('#/', 'الرئيسية')}<h1>كلمات السر</h1><div class="empty">مش متاح غير لما السيرفر يرجع</div>`;
   const cid = clientsById();
   const groups = groupBy(D.secrets, 'client_id');
   return `${backBtn('#/', 'الرئيسية')}
@@ -2661,6 +2883,7 @@ const FILE_TTL = 3600; /* ساعة: يفتح الملف، يقراه، ويرج�
 function fIsUrl(h) { return /^https?:\/\//i.test(String(h || '')); }
 function fErr(e) {
   const c = e && e.code;
+  if (c === 'snap') return SNAP_MSG;
   if (c === 'no-session') return 'سجّل الدخول تاني';
   if (c === 'missing') return 'الملف مش مرفوع على السيرفر لسه';
   return 'مش قادر أفتح الملف دلوقتي — جرّب تاني';
@@ -2679,6 +2902,7 @@ function fName(title, href) {
   return ext ? (t || 'ملف') + '.' + ext : (t || 'ملف');
 }
 async function fSigned(path) {
+  if (SNAPMODE) { const e0 = new Error('snap'); e0.code = 'snap'; throw e0; }
   const s = await sb.auth.getSession();
   const sess = s && s.data ? s.data.session : null;
   if (!sess) { const e = new Error('no-session'); e.code = 'no-session'; throw e; }
@@ -2763,8 +2987,24 @@ window.addEventListener('unhandledrejection', (e) => showJsError(((e && e.reason
 async function boot() {
   const bad = urlAuthError();
   if (bad) { renderLinkError(bad); return; }
+  if (TEST_SNAPONLY) {
+    if (await loadSnapshot() && applySnapshot()) { render(); return; }
+    $root().innerHTML = `<div class="login"><div class="err">مفيش لقطة بيانات على السيرفر</div></div>`;
+    return;
+  }
   const { data } = await sb.auth.getSession();
   session = data.session || null;
+  if (session) { try { localStorage.setItem(DEV_KEY, '1'); } catch (e) {} }
+  /* جهاز دخل قبل كده: لو مفيش جلسة (السيرفر مقفول) بيفتح من اللقطة للقراءة بس */
+  if (!session && !IS_RECOVERY) {
+    let known = false;
+    try { known = localStorage.getItem(DEV_KEY) === '1'; } catch (e) {}
+    if (known && await loadSnapshot() && applySnapshot()) {
+      window.addEventListener('hashchange', render);
+      render();
+      return;
+    }
+  }
   if (IS_RECOVERY && session) { renderSetPassword(); return; }
   if (session) {
     const c = cacheRead();
@@ -2779,11 +3019,12 @@ async function boot() {
       await loadAppup();
     } else {
       try { await loadAll(); } catch (e) {
-        $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>`;
-        return;
+        if (!(await loadSnapshot() && applySnapshot())) {
+          $root().innerHTML = `<div class="login"><div class="err">مش قادر أقرا البيانات — جرّب تحديث الصفحة، ولو كرر ابعتلي.</div></div>`;
+          return;
+        }
       }
-      DATA_AT = Date.now();
-      cacheWrite();
+      if (!SNAPMODE) { DATA_AT = Date.now(); cacheWrite(); }
     }
     loadServer();
     loadBackups();
@@ -2794,7 +3035,8 @@ async function boot() {
   sb.auth.onAuthStateChange(async (event, s) => {
     session = s || null;
     if (event === 'PASSWORD_RECOVERY') { renderSetPassword(); return; }
-    if (!session) { renderLogin(); return; }
+    if (!session) { if (SNAPMODE && !FORCE_LOGIN) return; renderLogin(); return; }
+    FORCE_LOGIN = false;
     if (!D.programs.length) { try { await loadAll(); } catch (e) { /* ignore */ } }
     loadServer();
     loadBackups();
@@ -2811,5 +3053,23 @@ async function boot() {
     else window.addEventListener('load', reg);
   }
 }
+
+/* ============ توليد اللقطة: بيتنادى من صفحة الهب نفسها (window.__hubSnap()) ============ */
+window.__hubDebug = () => ({ snap: SNAPMODE, loaded: LOADED, loading: LOADING, programs: D.programs.length, clients: D.clients.length, files: D.files.length, secrets: D.secrets.length, clientIds: D.clients.map((c) => c.id) });
+
+window.__hubSnap = () => ({
+  built_at: new Date().toISOString(),
+  ver: HUB_VER,
+  tables: {
+    programs: D.programs, files: D.files, history: D.history,
+    clients: stripSecrets(D.clients), channels: D.channels, stats: D.stats,
+    videos: D.videos, projects: D.projects, pe: D.pe, sites: D.sites,
+    changelog: D.changelog, meta: D.meta,
+  },
+  man: { owner: MAN.owner, client: MAN.client, byClient: MAN.byClient, byFile: MAN.byFile },
+  man_raw: SNAP.manRaw,
+  file_date: MAN.fileDate,
+  appup: { rows: APPUP.rows, ok: APPUP.ok },
+});
 
 boot();
