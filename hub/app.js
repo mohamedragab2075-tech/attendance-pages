@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.144';
+const HUB_VER = 'V.145';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1182,9 +1182,23 @@ const APP_DIST = 'https://jgrkewdoaihetmzihcbu.supabase.co/storage/v1/object/pub
 const APPUP = { ok: false, tried: false, rows: {}, err: '' };
 const APPUP_BASE = 'https://hncgurjzsdaeobtdhoqg.supabase.co';
 const APPUP_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhuY2d1cmp6c2RhZW9idGRob3FnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2Nzk2NDYsImV4cCI6MjExMjI1NTY0Nn0.U47vQ3SZn-na6QSmKmbKxfIY-PDXCdTu5oxwv53zZFM';
-const APPUP_MAP = {
-  stock: ['stock-bundle', 'stock-bundle-desk'],
-  attend: ['attendance-palm-city', 'attendance-palm-city-desk'],
+/* appup بتاع مشروعي كمان — بعض البرامج صفوفها هنا مش عند العميل */
+const APPUPM = { ok: false, rows: {}, err: '' };
+const APPUPM_BASE = 'https://oukcgyajfvhxkliuaxpm.supabase.co';
+const APPUPM_KEY = 'sb_publishable_7FJ4-2DP8PExzT7Ak0tGdg_prLW1yUF';
+
+/* مصدر واحد للرقم: صف appup بتاع نفس البرنامج ونفس النوع (أندرويد/كمبيوتر).
+   palm = صفوف مشروع العميل · own = صفوف مشروعي. الآيفون مالوش صف في appup،
+   فبيفضل زي الأول (من صف الملف). لو appup مش مقروء، بنرجع لسلوك المانيفست/الصف. */
+const APPUP_ROWS = {
+  attend: { palm: { and: 'attendance-palm-city', desk: 'attendance-palm-city-desk' }, own: { and: 'attendance', desk: 'attendance-desk' } },
+  stock: { palm: { and: 'stock-bundle', desk: 'stock-bundle-desk' }, own: { and: 'stock-bundle', desk: 'stock-bundle-desk' } },
+  loads: { own: { and: 'cable', desk: 'cable-desk' } },
+  panel: { own: { and: 'panel', desk: 'panel-desk' } },
+  hvac: { own: { and: 'hvac', desk: 'hvac-desk' } },
+  aida: { own: { and: 'aida', desk: 'aida-desk' } },
+  battery: { own: { and: 'battery', desk: 'battery-desk' } },
+  bundle: { own: { and: 'bundle', desk: 'bundle-desk' } },
 };
 
 async function loadAppup() {
@@ -1200,6 +1214,17 @@ async function loadAppup() {
     const map = {};
     (rows || []).forEach((x) => { if (x && x.id) map[x.id] = x; });
     APPUP.rows = map; APPUP.ok = true; APPUP.err = '';
+    /* نفس الحاجة لمشروعي — مفيش صف بيفشل التاني */
+    try {
+      const u2 = APPUPM_BASE + '/rest/v1/appup?select=id,ver,apkvc';
+      const r2 = await tfetch(u2, { cache: 'no-store', headers: { apikey: APPUPM_KEY, Authorization: 'Bearer ' + APPUPM_KEY } }, 4000);
+      if (r2 && r2.ok) {
+        const rows2 = await r2.json();
+        const map2 = {};
+        (rows2 || []).forEach((x) => { if (x && x.id) map2[x.id] = x; });
+        APPUPM.rows = map2; APPUPM.ok = true;
+      }
+    } catch (e) { /* مشروعي مش متاح — بنكمل بصفوف العميل */ }
   } catch (e) {
     const a = await snapAppup();
     if (a) { APPUP.rows = a; APPUP.ok = true; APPUP.err = ''; }
@@ -1212,22 +1237,31 @@ async function loadAppup() {
 // فمينفعش نعرض عليه أرقام بالم سيتي.
 const APPUP_HOST = 'hncgurjzsdaeobtdhoqg.supabase.co';
 function appupFor(f) {
-  const ids = APPUP_MAP[(f && f.program_id) || ''] || [];
-  if (!ids.length) return null;
-  const href = String((f && (f.href || f.short_href)) || '');
-  if (!href.includes(APPUP_HOST)) return null;
+  if (!f) return null;
+  const plat = /أندرويد|جوال|موبايل/.test(String(f.platform || '')) ? 'and'
+    : /ويندوز|كمبيوتر|متصفح|ويب/.test(String(f.platform || '')) ? 'desk' : null;
+  if (!plat) return null; /* آيفون: مالوش صف في appup */
+  const map = APPUP_ROWS[f.program_id];
+  if (!map) return null;
+  const href = String(f.href || f.short_href || '').toLowerCase();
+  const palm = href.indexOf('hncgurjzsdaeobtdhoqg') >= 0 || href.indexOf('palmcity') >= 0;
+  const set = (palm ? map.palm : map.own) || map.own || map.palm;
+  const id = set && set[plat];
+  if (!id) return null;
   const out = { ver: '', code: '', known: false, why: '' };
-  const rows = ids.map((id) => APPUP.rows[id]).filter(Boolean);
-  if (!APPUP.ok) { out.why = 'مقدرتش أقرا appup دلوقتي — الرقم المعروض آخر رقم معروف'; return out; }
-  if (!rows.length) { out.why = 'مفيش صف للبرنامج ده في appup — الرقم المعروض آخر رقم معروف'; return out; }
-  let best = rows[0];
-  rows.forEach((r) => { if (cmpVer(String(r.ver || '0'), String(best.ver || '0')) > 0) best = r; });
-  out.ver = latVer(String(best.ver || ''));
-  out.code = best.apkvc == null ? '' : String(best.apkvc);
+  const row = APPUP.rows[id] || APPUPM.rows[id] || null;
+  if (!row) {
+    out.why = (!APPUP.ok && !APPUPM.ok) ? 'مقدرتش أقرا appup دلوقتي — الرقم المعروض آخر رقم معروف'
+      : 'مفيش صف للبرنامج ده في appup — الرقم المعروض آخر رقم معروف';
+    return out;
+  }
+  out.ver = latVer(String(row.ver || ''));
+  out.code = row.apkvc == null ? '' : String(row.apkvc);
   out.known = !!out.ver;
   if (!out.known) out.why = 'صف appup مفيهوش رقم إصدار';
   return out;
 }
+
 
 
 /* ===== مصدر واحد لرقم الإصدار =====
