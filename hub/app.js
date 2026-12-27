@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.143';
+const HUB_VER = 'V.144';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -318,6 +318,7 @@ function cacheClear() {
 function dataLine() {
   if (!DATA_AT) return '';
   const when = arClock(new Date(DATA_AT).toISOString());
+  if (PARTIAL) return `<div class="dline"><span>آخر تحديث للبيانات ${esc(when)} — جزء من البيانات لسه بيوصل</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
   if (SNAPMODE) return `<div class="dline"><span>البيانات من نسخة محفوظة — مش الداتا الحية (آخر تحديث ${esc(when)})</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
   return `<div class="dline"><span>آخر تحديث للبيانات ${esc(when)}</span><button class="btn-ghost drefresh" id="datarefresh" type="button">تحديث</button></div>`;
 }
@@ -338,8 +339,8 @@ async function loadSnapshot() {
   if (SNAP.tried) return false;
   SNAP.tried = true;
   try {
-    const r = await fetch(SNAP_URL + '?cb=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) return false;
+    const r = await tfetch(SNAP_URL + '?cb=' + Date.now(), { cache: 'no-store' }, 4000);
+    if (!r || !r.ok) return false;
     const j = await r.json();
     if (!j || !j.tables) return false;
     SNAP.data = j;
@@ -412,37 +413,98 @@ function snapToast(msg) {
   window.__snapToastT = setTimeout(() => { try { el.remove(); } catch (e) {} }, 6000);
 }
 
+/* ===== سرعة الفتح: طلبات متوازية + مهلة لكل طلب + هيكل بيظهر على طول ===== */
+let PARTIAL = false;                 /* فيه جدول مجاش في الوقت — بنكمل بالباقي ونقول */
+const Q_TIMEOUT_MS = 6000;           /* أقصى انتظار لطلب واحد */
+
+/* أي وعد بيرجع في ميعاده أو { __timeout: true } — مفيش انتظار أبدي */
+function withTimeout(p, ms, label) {
+  return new Promise((resolve) => {
+    let done = false;
+    const t = setTimeout(() => {
+      if (!done) { done = true; resolve({ __timeout: true, error: { message: 'timeout ' + (label || '') } }); }
+    }, ms || Q_TIMEOUT_MS);
+    Promise.resolve(p).then(
+      (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } },
+      (e) => { if (!done) { done = true; clearTimeout(t); resolve({ error: { message: String((e && e.message) || e) } }); } }
+    );
+  });
+}
+
+/* نفس الحماية لأي fetch: مفيش طلب يعلّق الصفحة للأبد */
+async function tfetch(url, opts, ms) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, ms || 4500);
+  try {
+    return await fetch(url, Object.assign({}, opts || {}, { signal: ctl.signal }));
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/* هيكل بسيط بيترسم قبل أي طلب، بدل شاشة فاضية على «بيحمّل…» */
+function paintSkeleton() {
+  const r = document.getElementById('root');
+  if (!r || r.querySelector('.top')) return;
+  const sk = 'background:#e8edf5;border-radius:12px;';
+  const tile = '<div style="' + sk + 'height:86px"></div>';
+  r.innerHTML = '<header class="top"><div class="top-in">'
+    + '<div class="brand"><div class="logo">MR</div><div class="brand-t"><b>م. محمد رجب</b><span>الصفحة الخاصة</span></div></div>'
+    + '<div class="grow"></div></div></header>'
+    + '<main class="wrap">'
+    + '<div style="' + sk + 'height:26px;width:190px;margin:18px 0 10px"></div>'
+    + '<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));margin-top:14px">'
+    + tile + tile + tile + tile + tile + tile
+    + '</div>'
+    + '<p class="sub" style="margin-top:16px">بيحدّث البيانات…</p>'
+    + '</main>';
+}
+
 async function loadAll() {
   LOADING = true;
+  PARTIAL = false;
+  /* كل الجداول مرة واحدة — الأول كان واحد ورا التاني فالصفحة تقعد ٥–١٢ ث فاضية */
   const map = [
-    ['hub_programs', 'programs'], ['hub_program_files', 'files'], ['hub_program_history', 'history'],
-    ['hub_clients', 'clients'], ['hub_client_secrets', 'secrets'], ['hub_channels', 'channels'],
-    ['hub_channel_stats', 'stats'], ['hub_videos', 'videos'], ['hub_projects', 'projects'], ['hub_page_elements', 'pe'],
+    ['hub_programs', 'programs', 1], ['hub_program_files', 'files', 1], ['hub_program_history', 'history', 0],
+    ['hub_clients', 'clients', 1], ['hub_client_secrets', 'secrets', 1], ['hub_channels', 'channels', 0],
+    ['hub_channel_stats', 'stats', 0], ['hub_videos', 'videos', 0], ['hub_projects', 'projects', 1],
+    ['hub_page_elements', 'pe', 0], ['hub_meta', 'meta', 1], ['hub_sites', 'sites', 0], ['hub_changelog', 'changelog', 0],
   ];
-  for (const [table, key] of map) {
-    const { data, error } = await sb.from(table).select('*');
-    if (error) {
-      // جدول ملفات/عناصر الصفحة لو لسه مش موجود، الصفحة تشتغل من غيره بدل ما تقع
-      if (table === 'hub_page_elements') { D[key] = []; continue; }
-      throw new Error(`${table}: ${error.message}`);
+  const res = await Promise.all(map.map(async (row) => ({
+    table: row[0], key: row[1], required: row[2],
+    r: await withTimeout(sb.from(row[0]).select('*'), Q_TIMEOUT_MS, row[0]),
+  })));
+  for (const it of res) {
+    const r = it.r;
+    const failed = !r || r.error;
+    if (failed) {
+      /* جدول عناصر الصفحة لو لسه مش موجود، الصفحة تشتغل من غيره بدل ما تقع */
+      if (it.table === 'hub_page_elements') { D[it.key] = []; continue; }
+      /* مهلة عدّت: نعتبره غايب ونكمّل بالباقي ونقول للمستخدم */
+      if (r && r.__timeout) { D[it.key] = it.key === 'meta' ? {} : []; PARTIAL = true; continue; }
+      /* خطأ حقيقي (صلاحيات/402...): الأساسي يوقف للاحتياطي زي الأول */
+      if (it.required) throw new Error(`${it.table}: ${(r && r.error && r.error.message) || 'error'}`);
+      D[it.key] = it.key === 'meta' ? {} : [];
+      PARTIAL = true;
+      continue;
     }
-    D[key] = (data || []).sort(bySort);
+    if (it.table === 'hub_meta') {
+      const meta = {};
+      (r.data || []).forEach((x) => { meta[x.key] = x.value; });
+      D.meta = meta;
+      continue;
+    }
+    if (it.table === 'hub_changelog') {
+      D.changelog = (r.data || []).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+      continue;
+    }
+    D[it.key] = (r.data || []).sort(bySort);
   }
-  try {
-    const sites = await sb.from('hub_sites').select('*');
-    D.sites = (sites.error ? [] : (sites.data || [])).sort(bySort);
-  } catch (e) { D.sites = []; }
-  try {
-    const lg = await sb.from('hub_changelog').select('*');
-    D.changelog = (lg.error ? [] : (lg.data || [])).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
-  } catch (e) { D.changelog = []; }
-  await loadManifests();
-  await loadAppup();
-  await loadProjectVersions();
-  const meta = await sb.from('hub_meta').select('*');
-  if (meta.error) throw new Error(`hub_meta: ${meta.error.message}`);
-  D.meta = {};
-  (meta.data || []).forEach((r) => { D.meta[r.key] = r.value; });
+  /* الكروت تظهر بمجرد ما الجداول توصل، والأرقام تتحدّث بعدها — مش نستنى المانيفستات */
+  try { if (session) { render(); } } catch (e) {}
+  await Promise.all([loadManifests(), loadAppup(), loadProjectVersions()]);
   LOADED = true;
   LOADING = false;
 }
@@ -1132,8 +1194,8 @@ async function loadAppup() {
   try {
     // ممنوع أي باراميتر زيادة على PostgREST — أي باراميتر غريب بيتفسر كفلتر ويرجع 400
     const u = APPUP_BASE + '/rest/v1/appup?select=id,ver,apkvc&id=in.(' + ids.join(',') + ')';
-    const r = await fetch(u, { cache: 'no-store', headers: { apikey: APPUP_KEY, Authorization: 'Bearer ' + APPUP_KEY } });
-    if (!r.ok) throw new Error('http ' + r.status);
+    const r = await tfetch(u, { cache: 'no-store', headers: { apikey: APPUP_KEY, Authorization: 'Bearer ' + APPUP_KEY } }, 4000);
+    if (!r || !r.ok) throw new Error('http ' + (r ? r.status : 'timeout'));
     const rows = await r.json();
     const map = {};
     (rows || []).forEach((x) => { if (x && x.id) map[x.id] = x; });
@@ -1222,8 +1284,8 @@ async function loadManifests() {
   const get = async (url) => {
     if (!url) return null;
     try {
-      const r = await fetch(url + '?cb=' + Date.now(), { cache: 'no-store' });
-      if (r.ok) {
+      const r = await tfetch(url + '?cb=' + Date.now(), { cache: 'no-store' }, 4000);
+      if (r && r.ok) {
         const j = await r.json();
         SNAP.manRaw[String(url).split('?')[0]] = j;
         return j;
@@ -1231,11 +1293,16 @@ async function loadManifests() {
     } catch (e) { /* السيرفر وقع — بنكمّل من اللقطة */ }
     return await snapMan(url);
   };
-  MAN.owner = await get(distUrl('https://oukcgyajfvhxkliuaxpm.supabase.co', 'attendance.json'));
-  MAN.client = await get(distUrl('https://oukcgyajfvhxkliuaxpm.supabase.co', 'attendance-client.json'));
+  /* الاتنين مرة واحدة، وكل العملاء مع بعض — الأول كانوا ورا بعض فالصفحة تقعد ٤–٥ ث مستنية */
+  const both = await Promise.all([
+    get(distUrl('https://oukcgyajfvhxkliuaxpm.supabase.co', 'attendance.json')),
+    get(distUrl('https://oukcgyajfvhxkliuaxpm.supabase.co', 'attendance-client.json')),
+  ]);
+  MAN.owner = both[0];
+  MAN.client = both[1];
   MAN.err = MAN.owner ? '' : 'مقدرتش أقرا ملف التحديث دلوقتي — اللينكات دي احتياطية.';
   MAN.byClient = {};
-  for (const c of (D.clients || [])) {
+  await Promise.all((D.clients || []).map(async (c) => {
     const names = manNames(c);
     let man = null;
     let name = '';
@@ -1250,7 +1317,7 @@ async function loadManifests() {
       if (got) { desk = got; break; }
     }
     MAN.byClient[c.id] = { man, name, desk };
-  }
+  }));
 }
 
 // إصدار المشروع بيتقرا من مانيفست الملف نفسه (مش من نص مكتوب في الداتا).
@@ -1269,14 +1336,14 @@ async function loadProjectVersions() {
     const u = fileManUrl(f.href);
     if (!u) { MAN.byFile[f.id] = null; return; }
     try {
-      const r = await fetch(u + '?cb=' + Date.now(), { cache: 'no-store' });
-      MAN.byFile[f.id] = r.ok ? await r.json() : null;
+      const r = await tfetch(u + '?cb=' + Date.now(), { cache: 'no-store' }, 4000);
+      MAN.byFile[f.id] = (r && r.ok) ? await r.json() : null;
       if (MAN.byFile[f.id]) SNAP.manRaw[String(u).split('?')[0]] = MAN.byFile[f.id];
     } catch (e) { MAN.byFile[f.id] = null; }
     if (!MAN.byFile[f.id]) MAN.byFile[f.id] = await snapMan(u);
     try {
-      const h = await fetch(String(f.href).split('?')[0], { method: 'HEAD', cache: 'no-store' });
-      const lm = h.headers.get('last-modified');
+      const h = await tfetch(String(f.href).split('?')[0], { method: 'HEAD', cache: 'no-store' }, 4000);
+      const lm = h ? h.headers.get('last-modified') : null;
       MAN.fileDate[f.id] = lm ? new Date(lm) : null;
     } catch (e) { MAN.fileDate[f.id] = null; }
     if (!MAN.fileDate[f.id] && SNAP.fileDate[f.id]) MAN.fileDate[f.id] = new Date(SNAP.fileDate[f.id]);
@@ -3004,7 +3071,8 @@ async function boot() {
     $root().innerHTML = `<div class="login"><div class="err">مفيش لقطة بيانات على السيرفر</div></div>`;
     return;
   }
-  const { data } = await sb.auth.getSession();
+  const authRes = await withTimeout(sb.auth.getSession(), 8000, 'auth');
+  const data = (authRes && authRes.data) || {};
   session = data.session || null;
   if (session) { try { localStorage.setItem(DEV_KEY, '1'); } catch (e) {} }
   /* جهاز دخل قبل كده: لو مفيش جلسة (السيرفر مقفول) بيفتح من اللقطة للقراءة بس */
@@ -3026,9 +3094,10 @@ async function boot() {
       DATA_AT = c.t;
       LOADED = true;
       if (c.bks) { Object.assign(BKS, c.bks); BKS_AT = c.bksAt || c.t; }
+      // نرسم على طول من الكاش، وبعدها نحدّث الأرقام ونرسم تاني — مفيش انتظار
+      render();
       // الأرقام بتتقرا من المانيفستات وappup كل مرة — الكاش للبيانات بس
-      await loadManifests();
-      await loadAppup();
+      await Promise.all([loadManifests(), loadAppup()]);
     } else {
       try { await loadAll(); } catch (e) {
         if (isAuthErr(e)) { await authLost(); return; }
@@ -3085,4 +3154,5 @@ window.__hubSnap = () => ({
   appup: { rows: APPUP.rows, ok: APPUP.ok },
 });
 
+paintSkeleton();
 boot();
