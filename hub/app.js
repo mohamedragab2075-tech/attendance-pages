@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.145';
+const HUB_VER = 'V.146';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1236,6 +1236,19 @@ async function loadAppup() {
     if (a) { APPUP.rows = a; APPUP.ok = true; APPUP.err = ''; }
     else { APPUP.ok = false; APPUP.err = String((e && e.message) || e); }
   }
+  /* محاولة تانية بمهلة أطول — أول طلب appup بعد الدخول ساعات بيتأخر */
+  if (!APPUP.ok) {
+    try {
+      const u3 = APPUP_BASE + '/rest/v1/appup?select=id,ver,apkvc&id=in.(' + ids.join(',') + ')';
+      const r3 = await tfetch(u3, { cache: 'no-store', headers: { apikey: APPUP_KEY, Authorization: 'Bearer ' + APPUP_KEY } }, 9000);
+      if (r3 && r3.ok) {
+        const rows3 = await r3.json();
+        const map3 = {};
+        (rows3 || []).forEach((x) => { if (x && x.id) map3[x.id] = x; });
+        APPUP.rows = map3; APPUP.ok = true; APPUP.err = '';
+      }
+    } catch (e) { /* بنكمل بالمانيفست/الصف */ }
+  }
 }
 
 // رقم البرنامج في appup: أعلى إصدار بين صفوفه، وأي علامة عدم تأكد بترجع مع السبب
@@ -1446,7 +1459,9 @@ function manFor(href, platform, cid) {
   for (const m of all) {
     const a = String(m.apk_url || m.url || '').split('?')[0].toLowerCase();
     const base = a.split('/').pop();
-    if (base && h.indexOf(base) >= 0) return m;
+    const hb = String(href).split('?')[0].toLowerCase().split('/').pop();
+    /* مطابقة باسم الملف بالظبط — قبل كده كان contains، فـ«stock-bundle.apk» كان بيطابق مانيفست «bundle.apk» */
+    if (base && hb && base === hb) return m;
     // نسخة الكمبيوتر بتتحط على جذر موقع، فاسم الملف فاضي — بنقارن اللينك نفسه
     if (hn && normUrl(a) && normUrl(a) === hn) return m;
   }
