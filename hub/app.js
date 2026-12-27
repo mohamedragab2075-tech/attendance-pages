@@ -1204,7 +1204,13 @@ const APPUP_ROWS = {
 async function loadAppup() {
   APPUP.tried = true;
   const ids = [];
-  Object.keys(APPUP_MAP).forEach((k) => APPUP_MAP[k].forEach((id) => { if (ids.indexOf(id) < 0) ids.push(id); }));
+  Object.keys(APPUP_ROWS).forEach((k) => {
+    ['palm', 'own'].forEach((sk) => {
+      const g = APPUP_ROWS[k][sk];
+      if (!g) return;
+      ['and', 'desk'].forEach((pk) => { if (g[pk] && ids.indexOf(g[pk]) < 0) ids.push(g[pk]); });
+    });
+  });
   try {
     // ممنوع أي باراميتر زيادة على PostgREST — أي باراميتر غريب بيتفسر كفلتر ويرجع 400
     const u = APPUP_BASE + '/rest/v1/appup?select=id,ver,apkvc&id=in.(' + ids.join(',') + ')';
