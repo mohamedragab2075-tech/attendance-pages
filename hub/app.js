@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.146';
+const HUB_VER = 'V.147';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1192,6 +1192,7 @@ const APPUPM_KEY = 'sb_publishable_7FJ4-2DP8PExzT7Ak0tGdg_prLW1yUF';
    فبيفضل زي الأول (من صف الملف). لو appup مش مقروء، بنرجع لسلوك المانيفست/الصف. */
 const APPUP_ROWS = {
   attend: { palm: { and: 'attendance-palm-city', desk: 'attendance-palm-city-desk' }, own: { and: 'attendance', desk: 'attendance-desk' } },
+  'attend-palm': { palm: { and: 'attendance-palm-city', desk: 'attendance-palm-city-desk' } },
   stock: { palm: { and: 'stock-bundle', desk: 'stock-bundle-desk' }, own: { and: 'stock-bundle', desk: 'stock-bundle-desk' } },
   loads: { own: { and: 'cable', desk: 'cable-desk' } },
   panel: { own: { and: 'panel', desk: 'panel-desk' } },
