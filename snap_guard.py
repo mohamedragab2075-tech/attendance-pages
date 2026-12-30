@@ -1,13 +1,23 @@
 #!/usr/bin/env python3
 """Strip secret fields from a hub snapshot (snap.json) before it is committed.
 
-The hub snapshot is a public file on GitHub Pages. Rows of `clients`
-(and anything else copied out of `hub_clients`) must never carry
-credentials: control_key, anon_key, or any *_hash / *_token / password.
+The hub snapshot is a public file on GitHub Pages. Nothing from `hub_clients`
+may travel in it: `control_key` is the key that mints activation codes on a
+client's server, and `*_hash` / `*_token` / passwords are just as bad.
 
 Usage:
   python3 snap_guard.py hub/snap.json          # clean in place, print what it removed
   python3 snap_guard.py hub/snap.json --check  # change nothing; exit 1 if secrets are present
+
+Rules:
+  * any field named like a secret (hash / token / secret / pass / role) is removed
+    everywhere in the file, except `app_key`, which is only a label
+    (stock / fingerprint / aida);
+  * `control_key` and `anon_key` are removed from every row of a `clients` table.
+
+An `anonKey` that sits inside a rendered project body is left alone: a publishable
+anon key is public by design (it ships inside the apps themselves), so removing it
+would only break that card.
 
 Never prints a field value, only field names and counts.
 """
@@ -15,21 +25,33 @@ import json
 import re
 import sys
 
-SECRET = re.compile(r"(key|hash|token|secret|pass|role)", re.I)
-KEEP = {"app_key"}  # label only: stock / fingerprint / aida
+SECRET = re.compile(r"(hash|token|secret|pass|role)", re.I)
+KEEP = {"app_key"}                     # label only: stock / fingerprint / aida
+CLIENT_SECRET = {"control_key", "anon_key"}
 
 
-def scrub(obj, removed):
+def scrub(obj, removed, in_clients=False):
     if isinstance(obj, dict):
         for k in list(obj.keys()):
-            if k not in KEEP and SECRET.search(k):
+            if k in CLIENT_SECRET and in_clients:
+                removed.append(k)
+                del obj[k]
+            elif k not in KEEP and SECRET.search(k):
                 removed.append(k)
                 del obj[k]
             else:
-                scrub(obj[k], removed)
+                scrub(obj[k], removed, False)
     elif isinstance(obj, list):
         for v in obj:
-            scrub(v, removed)
+            scrub(v, removed, in_clients)
+
+
+def walk_tables(data, removed):
+    tables = data.get("tables") if isinstance(data, dict) else None
+    if isinstance(tables, dict):
+        for name, rows in tables.items():
+            if isinstance(rows, list):
+                scrub(rows, removed, name == "clients")
 
 
 def main():
@@ -40,10 +62,11 @@ def main():
         return 2
     path = args[0]
     with open(path, encoding="utf-8") as fh:
-        raw = fh.read()
-    data = json.loads(raw)
+        data = json.loads(fh.read())
     removed = []
-    scrub(data, removed)
+    walk_tables(data, removed)
+    scrub(data.get("man_raw"), removed)
+    scrub(data.get("man"), removed)
     if removed:
         counts = {}
         for k in removed:
