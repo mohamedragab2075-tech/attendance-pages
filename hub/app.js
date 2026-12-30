@@ -365,9 +365,14 @@ async function snapAppup() {
   return a && a.rows ? a.rows : null;
 }
 /* مفاتيح العملاء (anon/control) مش بتتحط في اللقطة — بتتشال قبل التوليد وبرضه عند القراءة */
+const SECRET_FIELD = /(key|hash|token|secret|pass|role)/i;
 function stripSecrets(list) {
   return (list || []).map((c) => {
     const o = Object.assign({}, c);
+    Object.keys(o).forEach((k) => {
+      if (k === 'app_key') return; /* اسم التطبيق (stock/fingerprint) مش سر */
+      if (SECRET_FIELD.test(k)) delete o[k];
+    });
     delete o.anon_key; delete o.control_key;
     return o;
   });
