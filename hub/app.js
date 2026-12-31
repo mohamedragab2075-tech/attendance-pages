@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.147';
+const HUB_VER = 'V.148';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -507,11 +507,30 @@ async function loadAll() {
     }
     D[it.key] = (r.data || []).sort(bySort);
   }
+  await loadJobsFile();
   /* الكروت تظهر بمجرد ما الجداول توصل، والأرقام تتحدّث بعدها — مش نستنى المانيفستات */
   try { if (session) { render(); } } catch (e) {}
   await Promise.all([loadManifests(), loadAppup(), loadProjectVersions()]);
   LOADED = true;
   LOADING = false;
+}
+
+/* مربع وظائف لينكد إن: المصدر الأول ملف data/jobs.json في نفس الريبو —
+   تحديثه كوميت ملف بس، من غير أي كتابة على سوبابيز.
+   لو الملف مش موجود أو فشل، بنرجع لصف hub_projects زي الأول (fallback). */
+const JOBS_FILE = './data/jobs.json';
+async function loadJobsFile() {
+  try {
+    const r = await fetch(JOBS_FILE + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r || !r.ok) return false;
+    const j = await r.json();
+    if (!j || !j.body || !Array.isArray(j.body.blocks) || !j.body.blocks.length) return false;
+    const p = (D.projects || []).find((x) => x.id === 'jobs');
+    if (!p) return false;
+    if (j.summary) p.summary = String(j.summary);
+    p.body = j.body;
+    return true;
+  } catch (e) { return false; }
 }
 
 const programsById = () => Object.fromEntries(D.programs.map((p) => [p.id, p]));
