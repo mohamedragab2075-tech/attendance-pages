@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.148';
+const HUB_VER = 'V.149';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -510,7 +510,7 @@ async function loadAll() {
   await loadJobsFile();
   /* الكروت تظهر بمجرد ما الجداول توصل، والأرقام تتحدّث بعدها — مش نستنى المانيفستات */
   try { if (session) { render(); } } catch (e) {}
-  await Promise.all([loadManifests(), loadAppup(), loadProjectVersions()]);
+  await Promise.all([loadManifests(), loadAppup(), loadProjectVersions(), loadFileManifests()]);
   LOADED = true;
   LOADING = false;
 }
@@ -1324,6 +1324,17 @@ function fileVerInfo(f) {
   } else if (ap && ver) {
     unsure = ap.why || 'الرقم مش متأكد';
   }
+  /* مانيفست الملف اللي بيتولّد مع كل نشر أهم من الصف — لكن لو مش موجود
+     أو فشل فحسه، بنفضل على appup/الصف زي الأول. */
+  const fm = (f && MAN.byFile && MAN.byFile[f.id]) || null;
+  if (fm && fm.versionName) {
+    const fv = latVer(String(fm.versionName).split('-')[0].trim());
+    if (fv) {
+      ver = fv;
+      unsure = '';
+      if (fm.versionCode != null && String(fm.versionCode) !== '') code = String(fm.versionCode);
+    }
+  }
   return { ver, code, unsure, man: m };
 }
 
@@ -1403,6 +1414,42 @@ function fileManUrl(href) {
   const h = String(href || '').split('?')[0];
   const m = h.match(/^(.*\/)([^\/]+)\.apk$/i);
   return m ? m[1] + m[2] + '.json' : '';
+}
+
+/* مانيفست الملف: بيتولّد مع كل نشر — app-dist/<app>.json فيه versionName/versionCode
+   (نفس اللي بيقراه تحديث البرنامج)، والنسخ المكتبية في mr-desktop.pages.dev/manifests/<name>.json.
+   ده المصدر الأول لرقم الإصدار وقت الفتح؛ لو الفحص فشل أو اتمنع (CORS/404)،
+   بنرجع لصف appup وبعده لصف الملف زي الأول — مفيش كارت يفضل فاضي. */
+function fileManUrl2(f) {
+  const h = String((f && f.href) || '').split('?')[0];
+  if (!h) return '';
+  if (/\.apk$/i.test(h)) return h.replace(/\.apk$/i, '.json');
+  try {
+    const u = new URL(h);
+    if (!/pages\.dev$/i.test(u.hostname)) return '';
+    const seg = u.pathname.split('/').filter(Boolean).pop() || '';
+    if (!seg || seg.indexOf('.') >= 0) return '';
+    return 'https://mr-desktop.pages.dev/manifests/' + seg + '.json';
+  } catch (e) { return ''; }
+}
+
+async function loadFileManifests() {
+  MAN.byFile = MAN.byFile || {};
+  const rows = (D.files || []).filter((f) => f && f.href && f.id);
+  await Promise.all(rows.map(async (f) => {
+    if (MAN.byFile[f.id]) return;
+    const u = fileManUrl2(f);
+    if (!u) return;
+    try {
+      const r = await tfetch(u + '?cb=' + Date.now(), { cache: 'no-store' }, 5000);
+      if (!r || !r.ok) return;
+      const j = await r.json();
+      const v = String((j && (j.versionName || j.ver)) || '').trim();
+      if (!v) return;
+      const vc = (j && j.versionCode != null) ? j.versionCode : ((j && j.apkvc != null) ? j.apkvc : null);
+      MAN.byFile[f.id] = { versionName: v, versionCode: vc };
+    } catch (e) { /* المانيفست مش متاح — بنكمل بالصف */ }
+  }));
 }
 
 async function loadProjectVersions() {
