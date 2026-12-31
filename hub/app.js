@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.150';
+const HUB_VER = 'V.151';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1423,17 +1423,37 @@ function fileManUrl(href) {
    (نفس اللي بيقراه تحديث البرنامج)، والنسخ المكتبية في mr-desktop.pages.dev/manifests/<name>.json.
    ده المصدر الأول لرقم الإصدار وقت الفتح؛ لو الفحص فشل أو اتمنع (CORS/404)،
    بنرجع لصف appup وبعده لصف الملف زي الأول — مفيش كارت يفضل فاضي. */
+/* مانيفست كل نسخة على حدة: أندرويد = app-dist/<app>.json (نفس ملف الـAPK)،
+   والديسك/الآيفون = mr-desktop.pages.dev/manifests/<name>.json بشكل {ver,size,sha256,url}.
+   الأسماء تحت مربوطة بالصفحة اللي اللينك بيوصلها فعلًا (اتأكدت من التحويل الحقيقي
+   لكل لينك، مش من اسم اللينك). أي لينك مش في الخريطة بيرجع لصف الملف زي الأول. */
+const VER_MAN = {
+  'https://tinyurl.com/attendanceowniphone': 'attendance-own-iphone',
+  'https://tinyurl.com/palmattendiphone': 'attendance-iphone',
+  'https://tinyurl.com/hvaciphone': 'hvac-iphone',
+  'https://tinyurl.com/paneliphone': 'panel-iphone',
+  'https://tinyurl.com/upsbatteryiphone': 'battery-iphone',
+  'https://tinyurl.com/aidaiphone': 'aida-iphone',
+  'https://tinyurl.com/stockiphone': 'stock-iphone',
+  'https://tinyurl.com/bundleiphone': 'bundle-iphone',
+  'https://tinyurl.com/loadsiphone': 'cable-iphone',
+  'https://loads-iphone.pages.dev/': 'cable-iphone',
+  'https://mr-desktop.pages.dev/attendance-desk': 'attendance-desk',
+  'https://mr-desktop.pages.dev/cable-desk': 'cable-desk',
+  'https://mr-desktop.pages.dev/panel-desk': 'panel-desk',
+  'https://mr-desktop.pages.dev/hvac-desk': 'hvac-desk',
+  'https://mr-desktop.pages.dev/aida-desk': 'aida-desk',
+  'https://mr-desktop.pages.dev/battery-desk': 'battery-desk',
+  'https://mr-desktop.pages.dev/bundle-desk': 'bundle-desk',
+};
+
 function fileManUrl2(f) {
   const h = String((f && f.href) || '').split('?')[0];
+  const s = String((f && f.short_href) || '').split('?')[0];
   if (!h) return '';
   if (/\.apk$/i.test(h)) return h.replace(/\.apk$/i, '.json');
-  try {
-    const u = new URL(h);
-    if (!/pages\.dev$/i.test(u.hostname)) return '';
-    const seg = u.pathname.split('/').filter(Boolean).pop() || '';
-    if (!seg || seg.indexOf('.') >= 0) return '';
-    return 'https://mr-desktop.pages.dev/manifests/' + seg + '.json';
-  } catch (e) { return ''; }
+  const name = VER_MAN[h] || (s && VER_MAN[s]) || '';
+  return name ? 'https://mr-desktop.pages.dev/manifests/' + name + '.json' : '';
 }
 
 async function loadFileManifests() {
