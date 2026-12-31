@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.149';
+const HUB_VER = 'V.150';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -510,7 +510,8 @@ async function loadAll() {
   await loadJobsFile();
   /* الكروت تظهر بمجرد ما الجداول توصل، والأرقام تتحدّث بعدها — مش نستنى المانيفستات */
   try { if (session) { render(); } } catch (e) {}
-  await Promise.all([loadManifests(), loadAppup(), loadProjectVersions(), loadFileManifests()]);
+  await Promise.all([loadManifests(), loadAppup(), loadProjectVersions()]);
+  await loadFileManifests();
   LOADED = true;
   LOADING = false;
 }
@@ -1198,6 +1199,8 @@ function folder(href, icon, title, sub) {
 
 /* ---- الإصدار واللينكات + سجل الإصدارات ---- */
 const MAN = { owner: null, client: null, err: '', byClient: {}, byFile: {}, fileDate: {} };
+/* أرقام المانيفست اللي بتتقرا وقت الفتح — خريطة مستقلة عشان مفيش حاجة تصفّرها */
+const MANV = { rows: {} };
 const APP_DIST = 'https://jgrkewdoaihetmzihcbu.supabase.co/storage/v1/object/public/app-dist/';
 
 /* ===== appup: المصدر الرسمي لأرقام إصدارات برامج بالم سيتي =====
@@ -1326,7 +1329,7 @@ function fileVerInfo(f) {
   }
   /* مانيفست الملف اللي بيتولّد مع كل نشر أهم من الصف — لكن لو مش موجود
      أو فشل فحسه، بنفضل على appup/الصف زي الأول. */
-  const fm = (f && MAN.byFile && MAN.byFile[f.id]) || null;
+  const fm = (f && MANV.rows && MANV.rows[f.id]) || null;
   if (fm && fm.versionName) {
     const fv = latVer(String(fm.versionName).split('-')[0].trim());
     if (fv) {
@@ -1434,10 +1437,9 @@ function fileManUrl2(f) {
 }
 
 async function loadFileManifests() {
-  MAN.byFile = MAN.byFile || {};
+  MANV.rows = {};
   const rows = (D.files || []).filter((f) => f && f.href && f.id);
   await Promise.all(rows.map(async (f) => {
-    if (MAN.byFile[f.id]) return;
     const u = fileManUrl2(f);
     if (!u) return;
     try {
@@ -1447,7 +1449,7 @@ async function loadFileManifests() {
       const v = String((j && (j.versionName || j.ver)) || '').trim();
       if (!v) return;
       const vc = (j && j.versionCode != null) ? j.versionCode : ((j && j.apkvc != null) ? j.apkvc : null);
-      MAN.byFile[f.id] = { versionName: v, versionCode: vc };
+      MANV.rows[f.id] = { versionName: v, versionCode: vc };
     } catch (e) { /* المانيفست مش متاح — بنكمل بالصف */ }
   }));
 }
@@ -3264,7 +3266,7 @@ async function boot() {
 }
 
 /* ============ توليد اللقطة: بيتنادى من صفحة الهب نفسها (window.__hubSnap()) ============ */
-window.__hubDebug = () => ({ snap: SNAPMODE, loaded: LOADED, loading: LOADING, programs: D.programs.length, clients: D.clients.length, files: D.files.length, secrets: D.secrets.length, clientIds: D.clients.map((c) => c.id) });
+window.__hubDebug = () => ({ snap: SNAPMODE, loaded: LOADED, loading: LOADING, programs: D.programs.length, clients: D.clients.length, files: D.files.length, secrets: D.secrets.length, manv: Object.keys(MANV.rows).length, clientIds: D.clients.map((c) => c.id) });
 
 window.__hubSnap = () => ({
   built_at: new Date().toISOString(),
