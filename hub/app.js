@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.152';
+const HUB_VER = 'V.153';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -512,6 +512,13 @@ async function loadAll() {
   try { if (session) { render(); } } catch (e) {}
   await Promise.all([loadManifests(), loadAppup(), loadProjectVersions()]);
   await loadFileManifests();
+  /* أحيانًا أول تحميل للمانيفستات بيسبق وصول صفوف الملفات، فبيفضل الكارت على رقم الصف
+     القديم لحد ما حد يدوس «تحديث». محاولة تانية بعد لحظة + إعادة رسم تحل ده. */
+  if (!Object.keys(MANV.rows).length && (D.files || []).length) {
+    setTimeout(function () {
+      loadFileManifests().then(function () { try { render(); } catch (e) {} });
+    }, 700);
+  }
   LOADED = true;
   LOADING = false;
 }
