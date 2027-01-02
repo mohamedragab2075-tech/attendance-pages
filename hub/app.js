@@ -27,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٢ يناير، ٢:١٥ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و١٥ دقيقة صباحًا (٢ يناير)';
+const BUILD_STAMP = '٢ يناير، ٢:٢٠ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٢٠ دقيقة صباحًا (٢ يناير)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.159';
+const HUB_VER = 'V.160';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1238,7 +1238,7 @@ const APPUPM_KEY = 'sb_publishable_7FJ4-2DP8PExzT7Ak0tGdg_prLW1yUF';
    فبيفضل زي الأول (من صف الملف). لو appup مش مقروء، بنرجع لسلوك المانيفست/الصف. */
 const APPUP_ROWS = {
   attend: { palm: { and: 'attendance-palm-city', desk: 'attendance-palm-city-desk' }, own: { and: 'attendance', desk: 'attendance-desk' } },
-  'attend-palm': { palm: { and: 'attendance-palm-city', desk: 'attendance-palm-city-desk' } },
+  'attend-palm': { palm: { and: 'attendance-palm-city', desk: 'attendance-palm-city-desk', iphone: 'attendance-palm-city-iphone' } },
   stock: { palm: { and: 'stock-bundle', desk: 'stock-bundle-desk' }, own: { and: 'stock-bundle', desk: 'stock-bundle-desk' } },
   loads: { own: { and: 'cable', desk: 'cable-desk' } },
   panel: { own: { and: 'panel', desk: 'panel-desk' } },
@@ -1305,8 +1305,9 @@ const APPUP_HOST = 'hncgurjzsdaeobtdhoqg.supabase.co';
 function appupFor(f) {
   if (!f) return null;
   const plat = /أندرويد|جوال|موبايل/.test(String(f.platform || '')) ? 'and'
-    : /ويندوز|كمبيوتر|متصفح|ويب/.test(String(f.platform || '')) ? 'desk' : null;
-  if (!plat) return null; /* آيفون: مالوش صف في appup */
+    : /ويندوز|كمبيوتر|متصفح|ويب/.test(String(f.platform || '')) ? 'desk'
+    : /آيفون|ايفون|iPhone|iOS/i.test(String(f.platform || '')) ? 'iphone' : null;
+  if (!plat) return null; /* المنصات اللي مالهاش صف في appup بتفضل على المانيفست/الصف */
   const map = APPUP_ROWS[f.program_id];
   if (!map) return null;
   const href = String(f.href || f.short_href || '').toLowerCase();
