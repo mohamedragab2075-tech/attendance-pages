@@ -27,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٢ يناير، ١٢:٥٥ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و٥٥ دقيقة صباحًا (٢ يناير)';
+const BUILD_STAMP = '٢ يناير، ٢:٠٥ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٥ دقائق صباحًا (٢ يناير)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.154';
+const HUB_VER = 'V.155';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -526,6 +526,11 @@ async function loadAll() {
       });
     }, 1200 * (n + 1));
   })(0);
+  /* صفحات الويب (ديسك/آيفون) بتتحدّث على Cloudflare قبل ما مانيفست mr-desktop يلحق،
+     فالكارت يفضل على الرقم القديم. بنقرا الرقم من الصفحة نفسها: أول جزء من الملف بس
+     (APP_VER/APP_VC مكتوبين في أول كيلوبايت) وبعدين بنقطع التحميل — مش بنزّل الصفحة كلها. */
+  await loadPageVers();
+  try { render(); } catch (e) {}
   LOADED = true;
   LOADING = false;
 }
@@ -1468,6 +1473,61 @@ function fileManUrl2(f) {
   if (/\.apk$/i.test(h)) return h.replace(/\.apk$/i, '.json');
   const name = VER_MAN[h] || (s && VER_MAN[s]) || '';
   return name ? 'https://mr-desktop.pages.dev/manifests/' + name + '.json' : '';
+}
+
+/* صفحات ويب معروفة إن رقمها بيتكتب جوه الصفحة (APP_VER/APP_VC) ومفيش لها مانيفست محدّث */
+const PAGE_VER = {
+  'https://palmcity-attendance-iphone.pages.dev/': 1,
+  'https://palmcity-attendance-live.pages.dev/': 1,
+};
+const TINY_PAGE = {
+  'https://tinyurl.com/palmattendiphone': 'https://palmcity-attendance-iphone.pages.dev/',
+  'https://tinyurl.com/palmcitydesk-app': 'https://palmcity-attendance-live.pages.dev/',
+};
+function pageVerUrl(f) {
+  const h = String((f && f.href) || '').split('?')[0];
+  const sh = String((f && f.short_href) || '').split('?')[0];
+  const cand = TINY_PAGE[h] || TINY_PAGE[sh] || h;
+  return PAGE_VER[cand] ? cand : '';
+}
+/* بنقرا أول جزء من الصفحة وبنقطع — APP_VER/APP_VC في أول كيلوبايت من الملف */
+async function pageAppVer(url) {
+  const ctl = new AbortController();
+  const t = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 7000);
+  try {
+    const r = await fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'cb=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+    if (!r || !r.ok || !r.body || !r.body.getReader) return null;
+    const rd = r.body.getReader();
+    const dec = new TextDecoder('utf-8');
+    let buf = '';
+    let chunks = 0;
+    while (chunks < 4) {
+      const step = await rd.read();
+      if (step.done) break;
+      chunks++;
+      buf += dec.decode(step.value, { stream: true });
+      const m = buf.match(/APP_VER\s*=\s*["']([^"']+)["']/);
+      if (m) {
+        const c = buf.match(/APP_VC\s*=\s*["']?([0-9]+)/);
+        try { rd.cancel(); } catch (e) {}
+        return { versionName: String(m[1]).trim(), versionCode: c ? String(c[1]) : null };
+      }
+      if (buf.length > 400000) break;
+    }
+    try { rd.cancel(); } catch (e) {}
+    return null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+async function loadPageVers() {
+  const rows = (D.files || []).filter(function (f) { return f && f.id && pageVerUrl(f); });
+  await Promise.all(rows.map(async function (f) {
+    const got = await pageAppVer(pageVerUrl(f));
+    if (got && got.versionName) MANV.rows[f.id] = got;
+  }));
 }
 
 async function loadFileManifests(keep) {
