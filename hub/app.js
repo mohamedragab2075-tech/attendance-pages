@@ -27,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٢ يناير، ٢:٢٠ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٢٠ دقيقة صباحًا (٢ يناير)';
+const BUILD_STAMP = '٢ يناير، ١٢:١٠ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و١٠ دقائق ظهرًا (٢ يناير)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -193,9 +193,16 @@ async function pingClient(c) {
   }
 }
 
-async function loadServer() {
+async function loadServer(force) {
   const list = (D.clients || []).filter((c) => c.server_url);
+  if (!force) {
+    /* مش بنعمل فحص إلا لو التاب باين، والنتيجة بتتستخدم ٥ دقايق */
+    if (hiddenTab()) { paintServer(); return; }
+    if (SRVS_AT && Date.now() - SRVS_AT < SRV_MS && Object.keys(SRVS).length) { paintServer(); return; }
+  }
   await Promise.all(list.map(pingClient));
+  SRVS_AT = Date.now();
+  cacheWrite();
   paintServer();
 }
 
@@ -217,9 +224,10 @@ function paintBackups() {
   if (el) el.innerHTML = backupBlock(el.getAttribute('data-cid'));
 }
 
-async function loadBackups() {
+async function loadBackups(force) {
   const list = (D.clients || []).filter((c) => c.server_url);
   if (!list.length) return;
+  if (!force && hiddenTab()) { paintBackups(); return; }
   const fresh = BKS_AT && (Date.now() - BKS_AT < CACHE_MS) && list.every((c) => BKS[c.id] && BKS[c.id].state !== 'loading');
   if (fresh) { paintBackups(); return; }
   await Promise.all(list.map(async (c) => {
@@ -281,7 +289,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.160';
+const HUB_VER = 'V.161';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -295,6 +303,12 @@ const CACHE_KEY = 'hubCacheV1';
 const CACHE_MS = 600000; /* ١٠ دقايق */
 let DATA_AT = 0;          /* وقت آخر قراءة حقيقية من الداتابيز */
 let BKS_AT = 0;           /* وقت آخر قراءة لقايمة النسخ */
+let SRVS_AT = 0;          /* وقت آخر فحص للسيرفرات */
+let VERS_AT = 0;          /* وقت آخر قراءة لأرقام الإصدارات (مانيفستات + appup) */
+const SRV_MS = 300000;    /* فحص السيرفرات: ٥ دقايق */
+const VERS_MS = 600000;   /* أرقام الإصدارات: ١٠ دقايق */
+/* قاعدة الكوتة: مفيش أي طلب شبكة والتاب مش باين */
+const hiddenTab = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden');
 
 function cacheRead() {
   try {
@@ -309,11 +323,30 @@ function cacheRead() {
 function cacheWrite() {
   try {
     const d = JSON.parse(JSON.stringify(D));
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), d: d, bks: BKS, bksAt: BKS_AT }));
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+      t: Date.now(), d: d, bks: BKS, bksAt: BKS_AT,
+      srv: SRVS, srvAt: SRVS_AT, versAt: VERS_AT,
+      manv: (typeof MANV !== 'undefined' ? MANV.rows : {}), pagev: (typeof PAGEV !== 'undefined' ? PAGEV.rows : {}),
+    }));
   } catch (e) {}
 }
+/* نفس الكاش بيتستخدم في مسار الدخول المتأخر كمان — الجلسة بتوصل بعد أول رسم */
+function applyCache(c) {
+  if (!c) return false;
+  Object.assign(D, c.d || {});
+  DATA_AT = c.t;
+  LOADED = true;
+  if (c.bks) { Object.assign(BKS, c.bks); BKS_AT = c.bksAt || c.t; }
+  if (c.srv) { Object.assign(SRVS, c.srv); SRVS_AT = c.srvAt || 0; }
+  if (c.manv) { Object.assign(MANV.rows, c.manv); }
+  if (c.pagev) { Object.assign(PAGEV.rows, c.pagev); }
+  VERS_AT = c.versAt || 0;
+  return true;
+}
+
 function cacheClear() {
   try { sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem('devCountV1'); } catch (e) {}
+  VERS_AT = 0; SRVS_AT = 0; BKS_AT = 0;
 }
 function dataLine() {
   if (!DATA_AT) return '';
@@ -510,22 +543,21 @@ async function loadAll() {
   await loadJobsFile();
   /* الكروت تظهر بمجرد ما الجداول توصل، والأرقام تتحدّث بعدها — مش نستنى المانيفستات */
   try { if (session) { render(); } } catch (e) {}
-  await Promise.all([loadManifests(), loadAppup(), loadProjectVersions()]);
-  await loadFileManifests();
-  await loadPageVers();
+  await loadVersions(true);
   try { render(); } catch (e) {}
-  /* أرقام الملفات بتيجي من الشبكة بعد الرسم، وساعات أول جولة بتسبق وصول صفوف الملفات
-     أو بترجع فاضية — فبنعيد ٤ مرات على مهل، وبعد كل محاولة بنعيد الرسم. */
+  /* أرقام الملفات بتيجي من الشبكة بعد الرسم، وساعات أول جولة بترجع فاضية —
+     فبنعيد ٣ مرات على مهل، وكل محاولة بتقرا أرقام الإصدارات بس (مش الداتابيز). */
   (function retryVer(n) {
+    if (hiddenTab()) return;
     const want = (D.files || []).filter(function (f) { return !!fileManUrl2(f) || !!pageVerUrl(f); }).length;
     const got = Object.keys(MANV.rows).length + Object.keys(PAGEV.rows).length;
-    if (n >= 4 || (want && got >= want)) return;
-    const gap = [1500, 4000, 9000, 16000][n] || 16000;
+    if (n >= 3 || (want && got >= want)) return;
+    const gap = [2000, 6000, 15000][n] || 15000;
     setTimeout(function () {
-      /* المحاولة الأخيرة بتعيد تحميل البيانات كلها (نفس اللي بيعمله زر «تحديث») —
-         لأن ده المسار اللي ثبت إنه بيرجّع الأرقام دايمًا. */
-      const first = n >= 2 ? loadAll().catch(function () {}) : Promise.resolve();
-      first.then(function () { return Promise.all([loadFileManifests(true), loadPageVers()]); }).then(function () {
+      if (hiddenTab()) return;
+      Promise.all([loadFileManifests(true), loadPageVers()]).then(function () {
+        VERS_AT = Date.now();
+        cacheWrite();
         try { render(); } catch (e) {}
         retryVer(n + 1);
       });
@@ -701,15 +733,15 @@ function bind() {
       BKS_AT = 0;
       await loadAll();
       DATA_AT = Date.now();
-      await loadServer();
-      await loadBackups();
+      await loadServer(true);
+      await loadBackups(true);
       render();
     } catch (e) { showJsError(String((e && e.message) || e)); }
     const again = document.getElementById('datarefresh');
     if (again) { again.disabled = false; again.textContent = 'تحديث'; }
   };
   const srf = document.getElementById('srvrefresh');
-  if (srf) srf.onclick = async () => { srf.disabled = true; srf.textContent = 'بيفحص…'; try { await loadServer(); } catch (e) {} srf.disabled = false; srf.textContent = 'أعد الفحص'; };
+  if (srf) srf.onclick = async () => { srf.disabled = true; srf.textContent = 'بيفحص…'; try { await loadServer(true); } catch (e) {} srf.disabled = false; srf.textContent = 'أعد الفحص'; };
   document.querySelectorAll('[data-copy]').forEach((b) => {
     b.onclick = async () => {
       const v = b.getAttribute('data-copy') || '';
@@ -1533,6 +1565,20 @@ async function pageAppVer(url) {
     clearTimeout(t);
   }
 }
+/* كل أرقام الإصدارات في جولة واحدة، ومحفوظة ١٠ دقايق — مش مع كل فتحة صفحة */
+async function loadVersions(force) {
+  const haveVers = Object.keys(MANV.rows).length + Object.keys(PAGEV.rows).length;
+  if (!force) {
+    if (hiddenTab()) return;
+    if (haveVers && VERS_AT && Date.now() - VERS_AT < VERS_MS) return;
+  }
+  await Promise.all([loadManifests(), loadAppup(), loadProjectVersions()]);
+  await loadFileManifests();
+  await loadPageVers();
+  VERS_AT = Date.now();
+  cacheWrite();
+}
+
 /* رقم الصفحة نفسها بيكسب على أي مانيفست — ده الملف اللي اللينك بيفتحه فعلاً */
 const PAGEV = { rows: {} };
 async function loadPageVers() {
@@ -3320,6 +3366,16 @@ async function boot() {
     try { known = localStorage.getItem(DEV_KEY) === '1'; } catch (e) {}
     if (known && await loadSnapshot() && applySnapshot()) {
       window.addEventListener('hashchange', render);
+
+  /* مفيش أي polling: لما التاب يرجع باين، ولو حاجة قديمة، بنعمل جولة تحديث واحدة */
+  document.addEventListener('visibilitychange', function () {
+    if (hiddenTab()) return;
+    const srvStale = !SRVS_AT || (Date.now() - SRVS_AT > SRV_MS);
+    const versStale = !VERS_AT || (Date.now() - VERS_AT > VERS_MS);
+    if (srvStale) { loadServer(); }
+    if (srvStale || versStale) { loadBackups(); }
+    if (versStale) { loadVersions().then(function () { try { render(); } catch (e) {} }); }
+  });
       render();
       return;
     }
@@ -3329,14 +3385,12 @@ async function boot() {
     const c = cacheRead();
     if (c) {
       /* نفس الجلسة ولسه في المدة: استخدم اللي معانا بدل ما نسحب ١٢ جدول تاني */
-      Object.assign(D, c.d || {});
-      DATA_AT = c.t;
-      LOADED = true;
-      if (c.bks) { Object.assign(BKS, c.bks); BKS_AT = c.bksAt || c.t; }
+      applyCache(c);
       // نرسم على طول من الكاش، وبعدها نحدّث الأرقام ونرسم تاني — مفيش انتظار
       render();
-      // الأرقام بتتقرا من المانيفستات وappup كل مرة — الكاش للبيانات بس
-      await Promise.all([loadManifests(), loadAppup()]);
+      // الأرقام بتتقرا من المانيفستات وappup، ومحفوظة ١٠ دقايق زي باقي الكاش
+      await loadVersions();
+      try { render(); } catch (e) {}
     } else {
       try { await loadAll(); } catch (e) {
         if (isAuthErr(e)) { await authLost(); return; }
@@ -3358,7 +3412,11 @@ async function boot() {
     if (event === 'PASSWORD_RECOVERY') { renderSetPassword(); return; }
     if (!session) { if (SNAPMODE && !FORCE_LOGIN) return; renderLogin(); return; }
     FORCE_LOGIN = false;
-    if (!D.programs.length) { try { await loadAll(); } catch (e) { if (isAuthErr(e)) { await authLost(); return; } } }
+    if (!D.programs.length) {
+      const c2 = cacheRead();
+      if (c2) { applyCache(c2); try { render(); } catch (e) {} await loadVersions(); }
+      else { try { await loadAll(); } catch (e) { if (isAuthErr(e)) { await authLost(); return; } } }
+    }
     loadServer();
     loadBackups();
     render();
