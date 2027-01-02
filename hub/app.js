@@ -289,7 +289,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.163';
+const HUB_VER = 'V.164';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1551,7 +1551,7 @@ async function pageAppVer(url) {
     const dec = new TextDecoder('utf-8');
     let buf = '';
     let chunks = 0;
-    while (chunks < 4) {
+    while (chunks < 24) {
       const step = await rd.read();
       if (step.done) break;
       chunks++;
@@ -1562,7 +1562,7 @@ async function pageAppVer(url) {
         try { rd.cancel(); } catch (e) {}
         return { versionName: String(m[1]).trim(), versionCode: c ? String(c[1]) : null };
       }
-      if (buf.length > 400000) break;
+      if (buf.length > 900000) break;
     }
     try { rd.cancel(); } catch (e) {}
     return null;
