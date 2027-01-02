@@ -27,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٢ يناير، ٢:١٠ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و١٠ دقائق صباحًا (٢ يناير)';
+const BUILD_STAMP = '٢ يناير، ٢:١٢ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و١٢ دقيقة صباحًا (٢ يناير)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.157';
+const HUB_VER = 'V.158';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -522,7 +522,10 @@ async function loadAll() {
     if (n >= 4 || (want && got >= want)) return;
     const gap = [1500, 4000, 9000, 16000][n] || 16000;
     setTimeout(function () {
-      Promise.all([loadFileManifests(true), loadPageVers()]).then(function () {
+      /* المحاولة الأخيرة بتعيد تحميل البيانات كلها (نفس اللي بيعمله زر «تحديث») —
+         لأن ده المسار اللي ثبت إنه بيرجّع الأرقام دايمًا. */
+      const first = n >= 2 ? loadAll().catch(function () {}) : Promise.resolve();
+      first.then(function () { return Promise.all([loadFileManifests(true), loadPageVers()]); }).then(function () {
         try { render(); } catch (e) {}
         retryVer(n + 1);
       });
