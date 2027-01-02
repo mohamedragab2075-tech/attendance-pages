@@ -27,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٢ يناير، ٢:٠٧ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٧ دقائق صباحًا (٢ يناير)';
+const BUILD_STAMP = '٢ يناير، ٢:١٠ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و١٠ دقائق صباحًا (٢ يناير)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.156';
+const HUB_VER = 'V.157';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -512,25 +512,22 @@ async function loadAll() {
   try { if (session) { render(); } } catch (e) {}
   await Promise.all([loadManifests(), loadAppup(), loadProjectVersions()]);
   await loadFileManifests();
-  /* المانيفستات ساعات بتفشل في أول تحميل (النت مشغول بجداول سوبابيز اللي بتيجي مع بعضها)،
-     فالكارت يفضل على رقم الصف القديم لحد ما حد يدوس «تحديث». بنعيد المحاولة ٣ مرات
-     من غير ما نمسح اللي اتقرا، وبعد كل محاولة بنعيد الرسم — فأي رقم ناقص يلحق نفسه. */
-  (function retryManifests(n) {
-    const want = (D.files || []).filter(function (f) { return !!fileManUrl2(f); }).length;
-    const got = Object.keys(MANV.rows).length;
-    if (!(D.files || []).length || got >= want || n >= 3) return;
-    setTimeout(function () {
-      loadFileManifests(true).then(function () {
-        try { render(); } catch (e) {}
-        retryManifests(n + 1);
-      });
-    }, 1200 * (n + 1));
-  })(0);
-  /* صفحات الويب (ديسك/آيفون) بتتحدّث على Cloudflare قبل ما مانيفست mr-desktop يلحق،
-     فالكارت يفضل على الرقم القديم. بنقرا الرقم من الصفحة نفسها: أول جزء من الملف بس
-     (APP_VER/APP_VC مكتوبين في أول كيلوبايت) وبعدين بنقطع التحميل — مش بنزّل الصفحة كلها. */
   await loadPageVers();
   try { render(); } catch (e) {}
+  /* أرقام الملفات بتيجي من الشبكة بعد الرسم، وساعات أول جولة بتسبق وصول صفوف الملفات
+     أو بترجع فاضية — فبنعيد ٤ مرات على مهل، وبعد كل محاولة بنعيد الرسم. */
+  (function retryVer(n) {
+    const want = (D.files || []).filter(function (f) { return !!fileManUrl2(f) || !!pageVerUrl(f); }).length;
+    const got = Object.keys(MANV.rows).length + Object.keys(PAGEV.rows).length;
+    if (n >= 4 || (want && got >= want)) return;
+    const gap = [1500, 4000, 9000, 16000][n] || 16000;
+    setTimeout(function () {
+      Promise.all([loadFileManifests(true), loadPageVers()]).then(function () {
+        try { render(); } catch (e) {}
+        retryVer(n + 1);
+      });
+    }, gap);
+  })(0);
   LOADED = true;
   LOADING = false;
 }
@@ -1543,7 +1540,7 @@ async function loadPageVers() {
 }
 
 async function loadFileManifests(keep) {
-  if (!keep) MANV.rows = {};
+  const got = {};
   const rows = (D.files || []).filter((f) => f && f.href && f.id);
   await Promise.all(rows.map(async (f) => {
     const u = fileManUrl2(f);
@@ -1555,9 +1552,12 @@ async function loadFileManifests(keep) {
       const v = String((j && (j.versionName || j.ver)) || '').trim();
       if (!v) return;
       const vc = (j && j.versionCode != null) ? j.versionCode : ((j && j.apkvc != null) ? j.apkvc : null);
-      MANV.rows[f.id] = { versionName: v, versionCode: vc };
+      got[f.id] = { versionName: v, versionCode: vc };
     } catch (e) { /* المانيفست مش متاح — بنكمل بالصف */ }
   }));
+  /* ممنوع نمسح اللي اتقرا لو الجولة دي رجعت فاضية (صفحة بتستدعي التحميل مرتين مع بعض) */
+  if (!keep) MANV.rows = {};
+  Object.assign(MANV.rows, got);
 }
 
 async function loadProjectVersions() {
