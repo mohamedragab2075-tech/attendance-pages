@@ -289,7 +289,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.164';
+const HUB_VER = 'V.165';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1366,6 +1366,18 @@ function appupFor(f) {
 /* ===== مصدر واحد لرقم الإصدار =====
    الترتيب: appup على سيرفر بالم سيتي (المصدر الرسمي) ← ملف الإصدار المنشور جنب الـAPK ←
    آخر رقم مسجل في الصفحة. كل مكان في الصفحة بياخد الرقم من هنا، فمفيش رقمين مختلفين لنفس الملف. */
+/* مقارنة أرقام الإصدارات: 7.211 أحدث من 7.203 */
+function verCmp(a, b) {
+  const pa = String(a == null ? '' : a).split('.').map(function (x) { return parseInt(x, 10) || 0; });
+  const pb = String(b == null ? '' : b).split('.').map(function (x) { return parseInt(x, 10) || 0; });
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
 function fileVerInfo(f) {
   const m = f ? manFor(f.href, f.platform) : null;
   let ver = latVer(manVersion(m) || (f && f.ver) || '');
@@ -1382,7 +1394,9 @@ function fileVerInfo(f) {
   /* مانيفست الملف اللي بيتولّد مع كل نشر أهم من الصف — لكن لو مش موجود
      أو فشل فحسه، بنفضل على appup/الصف زي الأول. */
   const fm = (f && MANV.rows && MANV.rows[f.id]) || null;
-  if (fm && fm.versionName) {
+  /* مانيفست أقدم من رقم appup الرسمي مينفعش يقلّب الرقم لورا */
+  const manOlder = !!(ap && ap.known && fm && fm.versionName && verCmp(latVer(String(fm.versionName).split('-')[0].trim()), ap.ver) < 0);
+  if (fm && fm.versionName && !manOlder) {
     const fv = latVer(String(fm.versionName).split('-')[0].trim());
     if (fv) {
       ver = fv;
