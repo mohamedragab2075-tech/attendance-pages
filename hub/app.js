@@ -289,7 +289,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.161';
+const HUB_VER = 'V.162';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -3367,9 +3367,13 @@ async function boot() {
     if (known && await loadSnapshot() && applySnapshot()) {
       window.addEventListener('hashchange', render);
 
-  /* مفيش أي polling: لما التاب يرجع باين، ولو حاجة قديمة، بنعمل جولة تحديث واحدة */
+  /* مفيش أي polling: بنعمل جولة واحدة بس لما التاب يرجع من مخفي لتاني — مش مع أول تحميل */
+  let WAS_HIDDEN = false;
   document.addEventListener('visibilitychange', function () {
-    if (hiddenTab()) return;
+    if (hiddenTab()) { WAS_HIDDEN = true; return; }
+    if (!WAS_HIDDEN) return;
+    WAS_HIDDEN = false;
+    if (!LOADED) return;
     const srvStale = !SRVS_AT || (Date.now() - SRVS_AT > SRV_MS);
     const versStale = !VERS_AT || (Date.now() - VERS_AT > VERS_MS);
     if (srvStale) { loadServer(); }
