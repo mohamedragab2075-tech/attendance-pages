@@ -27,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٢ يناير، ٢:٠٥ ص';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٥ دقائق صباحًا (٢ يناير)';
+const BUILD_STAMP = '٢ يناير، ٢:٠٧ ص';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ٢ و٧ دقائق صباحًا (٢ يناير)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -281,7 +281,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.155';
+const HUB_VER = 'V.156';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1357,6 +1357,16 @@ function fileVerInfo(f) {
       if (fm.versionCode != null && String(fm.versionCode) !== '') code = String(fm.versionCode);
     }
   }
+  /* رقم الصفحة نفسها آخر كلمة — لأنها الملف اللي اللينك بيفتحه، والمانيفست ممكن يتأخر */
+  const pv = (f && PAGEV.rows && PAGEV.rows[f.id]) || null;
+  if (pv && pv.versionName) {
+    const pvv = latVer(String(pv.versionName).split('-')[0].trim());
+    if (pvv) {
+      ver = pvv;
+      unsure = '';
+      if (pv.versionCode != null && String(pv.versionCode) !== '') code = String(pv.versionCode);
+    }
+  }
   return { ver, code, unsure, man: m };
 }
 
@@ -1522,11 +1532,13 @@ async function pageAppVer(url) {
     clearTimeout(t);
   }
 }
+/* رقم الصفحة نفسها بيكسب على أي مانيفست — ده الملف اللي اللينك بيفتحه فعلاً */
+const PAGEV = { rows: {} };
 async function loadPageVers() {
   const rows = (D.files || []).filter(function (f) { return f && f.id && pageVerUrl(f); });
   await Promise.all(rows.map(async function (f) {
     const got = await pageAppVer(pageVerUrl(f));
-    if (got && got.versionName) MANV.rows[f.id] = got;
+    if (got && got.versionName) PAGEV.rows[f.id] = got;
   }));
 }
 
@@ -3360,7 +3372,7 @@ async function boot() {
 }
 
 /* ============ توليد اللقطة: بيتنادى من صفحة الهب نفسها (window.__hubSnap()) ============ */
-window.__hubDebug = () => ({ snap: SNAPMODE, loaded: LOADED, loading: LOADING, programs: D.programs.length, clients: D.clients.length, files: D.files.length, secrets: D.secrets.length, manv: Object.keys(MANV.rows).length, clientIds: D.clients.map((c) => c.id) });
+window.__hubDebug = () => ({ snap: SNAPMODE, loaded: LOADED, loading: LOADING, programs: D.programs.length, clients: D.clients.length, files: D.files.length, secrets: D.secrets.length, manv: Object.keys(MANV.rows).length, pagev: Object.keys(PAGEV.rows).length, clientIds: D.clients.map((c) => c.id) });
 
 window.__hubSnap = () => ({
   built_at: new Date().toISOString(),
