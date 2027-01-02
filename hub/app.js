@@ -27,8 +27,8 @@ const latVer = (v) => String(v == null ? '' : v).replace(/[٠-٩]+(?:[٫.][٠-٩
   (m) => m.replace(/٫/g, '.').replace(/[٠-٩]/g, (c) => String(AR.indexOf(c))));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 // وقت النشر: بيتكتب وقت الرفع على GitHub Pages، مش وقت فتح الصفحة.
-const BUILD_STAMP = '٢ يناير، ١٢:١٠ م';
-const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٢ و١٠ دقائق ظهرًا (٢ يناير)';
+const BUILD_STAMP = '٢ يناير، ١٠:١٥ م';
+const BUILD_STAMP_LONG = 'آخر تحديث للصفحة الساعة ١٠ و١٥ دقيقة مساءً (٢ يناير)';
 
 function stampNow() {
   return BUILD_STAMP_LONG;
@@ -289,7 +289,7 @@ function isThisDevice(ua, seen) {
 }
 
 /* ============ الحالة ============ */
-const HUB_VER = 'V.162';
+const HUB_VER = 'V.163';
 
 const D = {
   programs: [], files: [], history: [], clients: [], secrets: [],
@@ -1272,7 +1272,7 @@ const APPUP_ROWS = {
   attend: { palm: { and: 'attendance-palm-city', desk: 'attendance-palm-city-desk' }, own: { and: 'attendance', desk: 'attendance-desk' } },
   'attend-palm': { palm: { and: 'attendance-palm-city', desk: 'attendance-palm-city-desk', iphone: 'attendance-palm-city-iphone' } },
   stock: { palm: { and: 'stock-bundle', desk: 'stock-bundle-desk' }, own: { and: 'stock-bundle', desk: 'stock-bundle-desk' } },
-  loads: { own: { and: 'cable', desk: 'cable-desk' } },
+  loads: { own: { and: 'cable', desk: 'cable-desk', iphone: 'cable' } },
   panel: { own: { and: 'panel', desk: 'panel-desk' } },
   hvac: { own: { and: 'hvac', desk: 'hvac-desk' } },
   aida: { own: { and: 'aida', desk: 'aida-desk' } },
@@ -1398,6 +1398,9 @@ function fileVerInfo(f) {
       ver = pvv;
       unsure = '';
       if (pv.versionCode != null && String(pv.versionCode) !== '') code = String(pv.versionCode);
+      /* الصفحة مبتقولش كود النسخة: ناخده من appup بس لو بنفس الرقم، ومش من مانيفست قديم */
+      else if (ap && ap.known && ap.ver === pvv && ap.code) code = ap.code;
+      else code = '';
     }
   }
   return { ver, code, unsure, man: m };
@@ -1522,10 +1525,14 @@ function fileManUrl2(f) {
 const PAGE_VER = {
   'https://palmcity-attendance-iphone.pages.dev/': 1,
   'https://palmcity-attendance-live.pages.dev/': 1,
+  'https://mr-desktop.pages.dev/cable-desk': 1,
+  'https://loads-iphone.pages.dev/': 1,
 };
 const TINY_PAGE = {
   'https://tinyurl.com/palmattendiphone': 'https://palmcity-attendance-iphone.pages.dev/',
   'https://tinyurl.com/palmcitydesk-app': 'https://palmcity-attendance-live.pages.dev/',
+  'https://tinyurl.com/loadsiphone': 'https://loads-iphone.pages.dev/',
+  'https://tinyurl.com/cabledesk': 'https://mr-desktop.pages.dev/cable-desk',
 };
 function pageVerUrl(f) {
   const h = String((f && f.href) || '').split('?')[0];
